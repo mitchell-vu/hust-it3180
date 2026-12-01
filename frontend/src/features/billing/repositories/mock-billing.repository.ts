@@ -1,6 +1,8 @@
 import { AppError } from "@/core/errors";
 import type { ResidenceSnapshot } from "@/features/resident-management";
+import { MOCK_FEE_CAMPAIGNS } from "@/mocks/mock-billing-data";
 import { simulateLatency } from "@/mocks/mock-database";
+import { createMockResidenceData } from "@/mocks/mock-residence-data";
 import { type Fee, type FeeDraft, createCharges, validateFee, validatePayment } from "../models/billing.model";
 import type { BillingRepository } from "./billing.repository";
 
@@ -68,7 +70,16 @@ export class MockBillingRepository implements BillingRepository {
 
     private read(): Fee[] {
         const stored = localStorage.getItem(STORAGE_KEY);
-        return stored ? (JSON.parse(stored) as Fee[]) : [];
+        return stored ? (JSON.parse(stored) as Fee[]) : this.createSeedFees();
+    }
+
+    private createSeedFees(): Fee[] {
+        const residence = createMockResidenceData();
+        return MOCK_FEE_CAMPAIGNS.map((fee) => ({
+            ...fee,
+            charges: createCharges(fee.type, fee.rate, residence),
+            payments: fee.payments.map((payment) => ({ ...payment })),
+        }));
     }
 
     private update(change: (fees: Fee[]) => Fee[]) {

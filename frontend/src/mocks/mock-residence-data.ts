@@ -15,6 +15,17 @@ export const createMockResidenceData = (): ResidenceSnapshot => ({
         { id: "resident-02", name: "Nguyễn Gia Hân", birthDate: "2015-08-26", identity: "", householdId: "hh-01", relationship: "Con", status: "active" },
         { id: "resident-03", name: "Trần Mỹ Linh", birthDate: "1992-11-09", identity: "", householdId: "hh-02", relationship: "", status: "active" },
     ],
-    stays: [],
+    stays: [
+        {
+            id: "stay-demo-01",
+            residentId: "resident-03",
+            type: "temporary",
+            start: "2026-11-15",
+            end: "2026-12-15",
+            address: "Căn 0802, BlueMoon",
+            reason: "Ở cùng gia đình",
+        },
+        { id: "stay-demo-02", residentId: "resident-01", type: "absence", start: "2026-11-25", end: "2026-12-08", address: "Đà Nẵng", reason: "Công tác" },
+    ],
     history: [],
 });

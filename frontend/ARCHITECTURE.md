@@ -106,7 +106,7 @@ ViewModel và View không phải sửa.
 
 ## Dữ liệu mock V1
 
-- Dân cư lưu tại `bluemoon.mock-db.residence`, tự nạp căn hộ, hộ khẩu và nhân khẩu mẫu khi chưa có dữ liệu.
-- Thu phí lưu tại `bluemoon.mock-db.billing`. Tạo một khoản thu trước khi sử dụng màn hình Thu phí và Thống kê.
+- Dân cư lưu tại `bluemoon.mock-db.residence`, tự nạp căn hộ, hộ khẩu, nhân khẩu và đăng ký cư trú mẫu khi chưa có dữ liệu.
+- Thu phí lưu tại `bluemoon.mock-db.billing`. Dữ liệu ban đầu gồm phí dịch vụ, phí quản lý, đóng góp tự nguyện và một số lượt thanh toán mẫu.
 - Khi lập đợt, mỗi hộ liên kết với căn hộ được ghi một dòng phải thu. Đơn giá phí định kỳ tính theo m² và làm tròn đến đồng. Đóng góp tự nguyện có mức gợi ý và cho phép nộp theo số tiền thực tế.
 - Danh sách hộ và diện tích được chụp tại lúc lập đợt. Số đã thu được cộng từ các lần nộp của từng hộ.
