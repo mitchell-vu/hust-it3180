@@ -1,4 +1,5 @@
-import { AlertCircle, DotsVertical, Lock01, LockUnlocked01, Plus, SearchLg, ShieldTick, Trash01, Users01 } from "@untitledui/icons";
+import { AlertCircle, DotsVertical, Lock01, LockUnlocked01, Plus, SearchLg, Trash01, Users01 } from "@untitledui/icons";
+import { ListTableCard } from "@/components/ui/list-table-card";
 import { ConfirmDialog } from "@/components/ui/modals/confirm-dialog";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton/skeleton";
@@ -37,7 +38,7 @@ export const UserManagementView = () => {
                 }
             />
 
-            <TableCard.Root>
+            <ListTableCard>
                 <TableCard.Header
                     title="Thành viên Ban quản trị"
                     badge={vm.isLoading ? undefined : `${vm.users.length} tài khoản`}
@@ -45,7 +46,7 @@ export const UserManagementView = () => {
                     className="md:flex-col xl:flex-row xl:items-center"
                 />
                 <UsersTable vm={vm} />
-            </TableCard.Root>
+            </ListTableCard>
 
             <Dialogs vm={vm} />
         </PageContainer>
@@ -119,35 +120,42 @@ const UsersTable = ({ vm }: { vm: UserManagementViewModel }) => {
             <UsersTableHeader />
 
             <Table.Body items={vm.users} renderEmptyState={() => <EmptyUsers vm={vm} />}>
-                {(user) => (
-                    <Table.Row id={user.id}>
-                        <Table.Cell>
-                            <div className="flex items-center gap-3">
-                                <Avatar size="md" initials={getInitials(user.name)} />
-                                <div className="min-w-0">
-                                    <p className="text-sm font-medium whitespace-nowrap text-primary">
-                                        {user.name}
-                                        {user.id === vm.currentUserId && <span className="ml-1 font-normal text-tertiary">(bạn)</span>}
-                                    </p>
-                                    <p className="truncate text-sm text-tertiary">{user.email}</p>
+                {(user) => {
+                    const canChangeRole = user.id !== vm.currentUserId;
+                    return (
+                        <Table.Row
+                            id={user.id}
+                            onAction={canChangeRole ? () => vm.openRole(user) : undefined}
+                            className={canChangeRole ? "cursor-pointer" : undefined}
+                        >
+                            <Table.Cell>
+                                <div className="flex items-center gap-3">
+                                    <Avatar size="md" initials={getInitials(user.name)} />
+                                    <div className="min-w-0">
+                                        <p className="text-sm font-medium whitespace-nowrap text-primary">
+                                            {user.name}
+                                            {user.id === vm.currentUserId && <span className="ml-1 font-normal text-tertiary">(bạn)</span>}
+                                        </p>
+                                        <p className="truncate text-sm text-tertiary">{user.email}</p>
+                                    </div>
                                 </div>
-                            </div>
-                        </Table.Cell>
-                        <Table.Cell>
-                            <RoleBadge role={user.role} />
-                        </Table.Cell>
-                        <Table.Cell>
-                            <BadgeWithDot type="modern" size="sm" color={user.status === "active" ? "success" : "gray"}>
-                                {STATUS_LABELS[user.status]}
-                            </BadgeWithDot>
-                        </Table.Cell>
-                        <Table.Cell className="whitespace-nowrap max-xl:hidden">{user.phone || "—"}</Table.Cell>
-                        <Table.Cell className="whitespace-nowrap max-xl:hidden">{formatDate(user.createdAt)}</Table.Cell>
-                        <Table.Cell className="px-4">
-                            <RowActions vm={vm} user={user} />
-                        </Table.Cell>
-                    </Table.Row>
-                )}
+                            </Table.Cell>
+                            <Table.Cell>
+                                <RoleBadge role={user.role} />
+                            </Table.Cell>
+                            <Table.Cell>
+                                <BadgeWithDot type="modern" size="sm" color={user.status === "active" ? "success" : "gray"}>
+                                    {STATUS_LABELS[user.status]}
+                                </BadgeWithDot>
+                            </Table.Cell>
+                            <Table.Cell className="whitespace-nowrap max-xl:hidden">{user.phone || "—"}</Table.Cell>
+                            <Table.Cell className="whitespace-nowrap max-xl:hidden">{formatDate(user.createdAt)}</Table.Cell>
+                            <Table.Cell className="px-4">
+                                <RowActions vm={vm} user={user} />
+                            </Table.Cell>
+                        </Table.Row>
+                    );
+                }}
             </Table.Body>
         </Table>
     );
@@ -215,14 +223,10 @@ const RowActions = ({ vm, user }: { vm: UserManagementViewModel; user: UserAccou
             <Dropdown.Popover className="w-min">
                 <Dropdown.Menu
                     onAction={(key) => {
-                        if (key === "role") vm.openRole(user);
                         if (key === "lock") vm.openToggleLock(user);
                         if (key === "delete") vm.openDelete(user);
                     }}
                 >
-                    <Dropdown.Item id="role" icon={ShieldTick}>
-                        <span className="pr-4 whitespace-nowrap">Phân quyền</span>
-                    </Dropdown.Item>
                     <Dropdown.Item id="lock" icon={isActive ? Lock01 : LockUnlocked01}>
                         <span className="pr-4 whitespace-nowrap">{isActive ? "Khoá tài khoản" : "Mở khoá tài khoản"}</span>
                     </Dropdown.Item>

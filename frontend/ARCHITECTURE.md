@@ -63,6 +63,9 @@ await toast.promise(save(), { loading: "Đang lưu...", success: "Đã lưu", er
 | ----------------- | ---------------------------------------------- | ------------------------- |
 | `auth`            | Đăng nhập, quên mật khẩu, phiên, phân quyền    | Tất cả                    |
 | `account`         | Tài khoản của tôi: sửa thông tin, đổi mật khẩu | Tất cả người đã đăng nhập |
+| `resident-management` | Căn hộ, hộ khẩu, nhân khẩu, tạm trú / tạm vắng | `residents.manage` |
+| `billing` | Khoản thu, thanh toán theo hộ, thống kê | `fees.manage`, `reports.view` |
+| `dashboard` | Tổng quan theo quyền | Người đã đăng nhập |
 | `user-management` | Quản trị tài khoản: tạo, phân quyền, khoá, xoá | Admin (`accounts.manage`) |
 
 ## Phân quyền
@@ -99,3 +102,11 @@ ViewModel và View không phải sửa.
 
 - OTP quên mật khẩu: `123456`.
 - Dữ liệu lưu ở localStorage key `bluemoon.mock-db.accounts`. Xoá key này để về dữ liệu mẫu ban đầu.
+
+
+## Dữ liệu mock V1
+
+- Dân cư lưu tại `bluemoon.mock-db.residence`, tự nạp căn hộ, hộ khẩu, nhân khẩu và đăng ký cư trú mẫu khi chưa có dữ liệu.
+- Thu phí lưu tại `bluemoon.mock-db.billing`. Dữ liệu ban đầu gồm phí dịch vụ, phí quản lý, đóng góp tự nguyện và một số lượt thanh toán mẫu.
+- Khi lập đợt, mỗi hộ liên kết với căn hộ được ghi một dòng phải thu. Đơn giá phí định kỳ tính theo m² và làm tròn đến đồng. Đóng góp tự nguyện có mức gợi ý và cho phép nộp theo số tiền thực tế.
+- Danh sách hộ và diện tích được chụp tại lúc lập đợt. Số đã thu được cộng từ các lần nộp của từng hộ.

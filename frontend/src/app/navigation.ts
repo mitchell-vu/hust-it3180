@@ -1,6 +1,8 @@
 import type { FC } from "react";
-import { BarChartSquare02, Building07, CoinsHand, HomeLine, LayoutGrid01, Passport, ReceiptCheck, Users01, UsersPlus } from "@untitledui/icons";
+import { BarChartSquare02, Building07, CoinsHand, HomeLine, Passport, ReceiptCheck, Users01, UsersPlus } from "@untitledui/icons";
 import type { Permission } from "@/features/auth";
+import { COLLECTIONS_PATH, FEES_PATH, REPORTS_PATH } from "@/features/billing";
+import { APARTMENTS_PATH, HOUSEHOLDS_PATH, RESIDENCY_PATH, RESIDENTS_PATH } from "@/features/resident-management";
 import { USER_MANAGEMENT_PATH } from "@/features/user-management";
 
 export interface AppNavItem {
@@ -29,35 +31,32 @@ export interface AppNavGroup {
  */
 export const NAV_GROUPS: AppNavGroup[] = [
     {
-        items: [{ label: "Tổng quan", href: "/", icon: LayoutGrid01, description: "Số liệu tổng hợp về dân cư và tình hình thu phí." }],
-    },
-    {
         label: "Dân cư",
         items: [
             {
                 label: "Căn hộ",
-                href: "/apartments",
+                href: APARTMENTS_PATH,
                 icon: Building07,
                 permission: "residents.manage",
                 description: "Danh sách căn hộ, tầng, diện tích và chủ sở hữu.",
             },
             {
                 label: "Hộ khẩu",
-                href: "/households",
+                href: HOUSEHOLDS_PATH,
                 icon: HomeLine,
                 permission: "residents.manage",
                 description: "Thông tin hộ gia đình, chủ hộ và lịch sử thay đổi.",
             },
             {
                 label: "Nhân khẩu",
-                href: "/residents",
+                href: RESIDENTS_PATH,
                 icon: Users01,
                 permission: "residents.manage",
                 description: "Thông tin người dân và biến đổi nhân khẩu.",
             },
             {
                 label: "Tạm trú / Tạm vắng",
-                href: "/residency",
+                href: RESIDENCY_PATH,
                 icon: Passport,
                 permission: "residents.manage",
                 description: "Đăng ký và tra cứu tạm trú, tạm vắng.",
@@ -69,21 +68,21 @@ export const NAV_GROUPS: AppNavGroup[] = [
         items: [
             {
                 label: "Khoản thu",
-                href: "/fees",
+                href: FEES_PATH,
                 icon: ReceiptCheck,
                 permission: "fees.manage",
                 description: "Phí dịch vụ, phí quản lý và các khoản đóng góp tự nguyện.",
             },
             {
                 label: "Thu phí",
-                href: "/collections",
+                href: COLLECTIONS_PATH,
                 icon: CoinsHand,
                 permission: "fees.manage",
                 description: "Ghi nhận các hộ gia đình nộp tiền theo từng đợt thu.",
             },
             {
                 label: "Thống kê",
-                href: "/reports",
+                href: REPORTS_PATH,
                 icon: BarChartSquare02,
                 permission: "reports.view",
                 description: "Thống kê số tiền đã thu, hộ đã nộp / chưa nộp theo từng khoản thu.",
@@ -103,9 +102,6 @@ export const NAV_GROUPS: AppNavGroup[] = [
         ],
     },
 ];
-
-/** Các mục chưa làm (hiện trang "đang phát triển"). */
-export const PLACEHOLDER_ITEMS = NAV_GROUPS.flatMap((g) => g.items).filter((item) => item.href !== "/" && item.href !== USER_MANAGEMENT_PATH);
 
 /** Lọc menu theo quyền, bỏ các nhóm không còn mục nào. */
 export const getVisibleNavGroups = (can: (permission: Permission) => boolean) =>
