@@ -43,6 +43,7 @@ const placeholderAccounts: NavAccountType[] = [
 export const NavAccountMenu = ({
     className,
     selectedAccountId = "olivia",
+    onSignOut,
     ...dialogProps
 }: AriaDialogProps & {
     /** Additional classes for the popover dialog that wraps the menu. */
@@ -51,6 +52,8 @@ export const NavAccountMenu = ({
     accounts?: NavAccountType[];
     /** The `id` of the account to present as the current one — its row is highlighted and its radio button is selected. */
     selectedAccountId?: string;
+    /** Called when the "Sign out" item is pressed. */
+    onSignOut?: () => void;
 }) => {
     const focusManager = useFocusManager();
     const dialogRef = useRef<HTMLDivElement>(null);
@@ -121,7 +124,7 @@ export const NavAccountMenu = ({
             </div>
 
             <div className="pt-1 pb-1.5">
-                <NavAccountCardMenuItem label="Sign out" icon={LogOut01} shortcut="⌥⇧Q" />
+                <NavAccountCardMenuItem label="Sign out" icon={LogOut01} shortcut="⌥⇧Q" onClick={onSignOut} />
             </div>
         </AriaDialog>
     );
@@ -166,6 +169,7 @@ export const NavAccountCard = ({
     selectedAccountId = "caitlyn",
     items = placeholderAccounts,
     avatarRounded,
+    onSignOut,
 }: {
     /**
      * Where the account menu opens relative to the card.
@@ -178,6 +182,8 @@ export const NavAccountCard = ({
     items?: NavAccountType[];
     /** Whether the account avatar is a circle. Pass `false` for a rounded square. */
     avatarRounded?: boolean;
+    /** Called when "Sign out" is chosen from the account menu. */
+    onSignOut?: () => void;
 }) => {
     const triggerRef = useRef<HTMLDivElement>(null);
     const isDesktop = useBreakpoint("lg");
@@ -218,7 +224,7 @@ export const NavAccountCard = ({
                         )
                     }
                 >
-                    <NavAccountMenu selectedAccountId={selectedAccountId} accounts={items} />
+                    <NavAccountMenu selectedAccountId={selectedAccountId} accounts={items} onSignOut={onSignOut} />
                 </AriaPopover>
             </AriaDialogTrigger>
         </div>

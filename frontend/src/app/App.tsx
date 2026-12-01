@@ -1,28 +1,23 @@
-import { navItems } from "./sidebar";
-import { SidebarNavigationSectionDividers } from "@/components/application/app-navigation/sidebar-navigation/sidebar-section-dividers";
-import { MobileNavigationHeader } from "@/components/application/app-navigation/base-components/mobile-header";
+import { Navigate, Route, Routes } from "react-router-dom";
+import { FORGOT_PASSWORD_PATH, ForgotPasswordView, GuestOnly, LOGIN_PATH, LoginView, RequireAuth } from "@/features/auth";
+import { HomePage } from "@/pages/home-page";
+import { AppLayout } from "./app-layout";
 
 const App = () => (
-  <div className="flex flex-col bg-primary lg:flex-row">
-    <MobileNavigationHeader />
+    <Routes>
+        <Route element={<GuestOnly />}>
+            <Route path={LOGIN_PATH} element={<LoginView />} />
+            <Route path={FORGOT_PASSWORD_PATH} element={<ForgotPasswordView />} />
+        </Route>
 
-    <div className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:flex">
-      <SidebarNavigationSectionDividers items={navItems} />
-    </div>
+        <Route element={<RequireAuth />}>
+            <Route element={<AppLayout />}>
+                <Route index element={<HomePage />} />
+            </Route>
+        </Route>
 
-    <div
-      style={{ paddingLeft: 280 }}
-      className="invisible hidden lg:sticky lg:top-0 lg:bottom-0 lg:left-0 lg:block"
-    />
-
-    <main className="min-w-0 min-h-screen flex-1 bg-primary pt-8 pb-12">
-      <div className="flex flex-col gap-8">
-        <div className="flex flex-col gap-5 px-4 lg:px-8">
-          <p className="text-primary">hello</p>
-        </div>
-      </div>
-    </main>
-  </div>
+        <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
 );
 
 export default App;

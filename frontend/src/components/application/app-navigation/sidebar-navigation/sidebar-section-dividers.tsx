@@ -2,7 +2,7 @@ import { SearchLg } from "@untitledui/icons";
 import { Input } from "@/components/base/input/input";
 import { UntitledLogo } from "@/components/foundations/logo/untitledui-logo";
 import { MobileNavigationHeader } from "../base-components/mobile-header";
-import { NavAccountCard } from "../base-components/nav-account-card";
+import { NavAccountCard, type NavAccountType } from "../base-components/nav-account-card";
 import { NavList } from "../base-components/nav-list";
 import type { NavItemDividerType, NavItemType } from "../config";
 
@@ -11,9 +11,13 @@ interface SidebarNavigationSectionDividersProps {
     activeUrl?: string;
     /** List of items to display. */
     items: (NavItemType | NavItemDividerType)[];
+    /** The signed-in account shown in the footer card. Falls back to the demo accounts when omitted. */
+    account?: NavAccountType;
+    /** Called when "Sign out" is chosen from the account menu. */
+    onSignOut?: () => void;
 }
 
-export const SidebarNavigationSectionDividers = ({ activeUrl, items }: SidebarNavigationSectionDividersProps) => {
+export const SidebarNavigationSectionDividers = ({ activeUrl, items, account, onSignOut }: SidebarNavigationSectionDividersProps) => {
     const MAIN_SIDEBAR_WIDTH = 276;
 
     const content = (
@@ -38,7 +42,7 @@ export const SidebarNavigationSectionDividers = ({ activeUrl, items }: SidebarNa
             <NavList activeUrl={activeUrl} items={items} />
 
             <div className="mt-auto flex flex-col gap-5 px-2 py-4 lg:gap-6 lg:px-4 lg:py-4">
-                <NavAccountCard />
+                {account ? <NavAccountCard items={[account]} selectedAccountId={account.id} onSignOut={onSignOut} /> : <NavAccountCard onSignOut={onSignOut} />}
             </div>
         </aside>
     );
