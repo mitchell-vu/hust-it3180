@@ -6,7 +6,7 @@ interface BillingTableProps {
     title: string;
     columns: string[];
     loading?: boolean;
-    empty: string;
+    empty: ReactNode;
     rows: { id: string; cells: ReactNode[]; onAction?: () => void }[];
 }
 
@@ -30,7 +30,7 @@ export const BillingTable = ({ title, columns, loading, empty, rows }: BillingTa
                 ))}
             </Table.Body>
         ) : (
-            <Table.Body items={rows} renderEmptyState={() => <p className="px-6 py-10 text-center text-sm text-tertiary">{empty}</p>}>
+            <Table.Body items={rows} renderEmptyState={() => empty}>
                 {(row) => (
                     <Table.Row id={row.id} onAction={row.onAction} className={row.onAction ? "cursor-pointer" : undefined}>
                         {row.cells.map((cell, index) => (

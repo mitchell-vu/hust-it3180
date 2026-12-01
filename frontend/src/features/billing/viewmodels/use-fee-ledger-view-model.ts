@@ -31,6 +31,10 @@ export const useFeeLedgerViewModel = () => {
         setSearch,
         status,
         setStatus,
+        clearFilters: () => {
+            setSearch("");
+            setStatus("all");
+        },
         payment,
         isOpen,
         amount,

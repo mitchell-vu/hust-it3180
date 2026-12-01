@@ -1,4 +1,5 @@
 import { AlertCircle, DotsVertical, Lock01, LockUnlocked01, Plus, SearchLg, Trash01, Users01 } from "@untitledui/icons";
+import { ListTableCard } from "@/components/ui/list-table-card";
 import { ConfirmDialog } from "@/components/ui/modals/confirm-dialog";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton/skeleton";
@@ -37,7 +38,7 @@ export const UserManagementView = () => {
                 }
             />
 
-            <TableCard.Root>
+            <ListTableCard>
                 <TableCard.Header
                     title="Thành viên Ban quản trị"
                     badge={vm.isLoading ? undefined : `${vm.users.length} tài khoản`}
@@ -45,7 +46,7 @@ export const UserManagementView = () => {
                     className="md:flex-col xl:flex-row xl:items-center"
                 />
                 <UsersTable vm={vm} />
-            </TableCard.Root>
+            </ListTableCard>
 
             <Dialogs vm={vm} />
         </PageContainer>

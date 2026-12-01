@@ -1,4 +1,5 @@
 import { BarChartSquare02 } from "@untitledui/icons";
+import { MetricGrid } from "@/components/ui/metric-grid";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton/skeleton";
 import { StatusView } from "@/components/ui/status-view";
@@ -17,14 +18,7 @@ export const DashboardView = () => {
                 sections.map(({ title, metrics }) => (
                     <section key={title} className="flex flex-col gap-3">
                         <h2 className="text-lg font-semibold text-primary">{title}</h2>
-                        <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                            {metrics.map(({ label, value }) => (
-                                <div key={label} className="rounded-xl border border-secondary bg-primary p-4">
-                                    <dt className="text-sm text-tertiary">{label}</dt>
-                                    <dd className="mt-1 text-lg font-semibold text-primary">{value}</dd>
-                                </div>
-                            ))}
-                        </dl>
+                        <MetricGrid metrics={metrics} />
                     </section>
                 ))
             ) : (

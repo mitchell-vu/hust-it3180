@@ -1,7 +1,10 @@
 import { BarChartSquare02, CoinsHand, SearchLg } from "@untitledui/icons";
+import { ListTableCard } from "@/components/ui/list-table-card";
+import { MetricGrid } from "@/components/ui/metric-grid";
 import { AppModal } from "@/components/ui/modals/app-modal";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { StatusView } from "@/components/ui/status-view";
+import { TableEmptyState } from "@/components/ui/table-empty-state";
 import { TableCard } from "@/components/untitledui/application/table/table";
 import { BadgeWithDot } from "@/components/untitledui/base/badges/badges";
 import { Button } from "@/components/untitledui/base/buttons/button";
@@ -31,16 +34,7 @@ const FeeTotals = ({ fee }: { fee: Fee }) => {
         ["Đã thu", formatMoney(total.paid)],
         [fee.type === "contribution" ? "Hộ đã đóng góp" : "Hộ đã nộp đủ", `${total.completed}/${fee.charges.length}`],
     ];
-    return (
-        <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            {values.map(([label, value]) => (
-                <div key={label} className="rounded-xl border border-secondary bg-primary p-4">
-                    <dt className="text-sm text-tertiary">{label}</dt>
-                    <dd className="mt-1 text-lg font-semibold text-primary">{value}</dd>
-                </div>
-            ))}
-        </dl>
-    );
+    return <MetricGrid metrics={values.map(([label, value]) => ({ label, value }))} />;
 };
 
 const FeeLedgerView = ({ readOnly = false }: { readOnly?: boolean }) => {
@@ -70,13 +64,31 @@ const FeeLedgerView = ({ readOnly = false }: { readOnly?: boolean }) => {
                         <BillingSelect label="Trạng thái" items={statuses} value={vm.status} onChange={vm.setStatus} />
                     </div>
                     {fee && <FeeTotals fee={fee} />}
-                    <TableCard.Root aria-busy={vm.loading}>
+                    <ListTableCard aria-busy={vm.loading}>
                         <TableCard.Header title="Danh sách hộ theo đợt thu" badge={vm.loading ? undefined : String(vm.rows.length)} />
                         <BillingTable
                             title="Danh sách hộ theo đợt thu"
                             columns={readOnly ? columns : [...columns, ""]}
                             loading={vm.loading}
-                            empty={fee ? "Không tìm thấy hộ phù hợp." : "Chưa có khoản thu."}
+                            empty={
+                                fee ? (
+                                    <TableEmptyState
+                                        icon={SearchLg}
+                                        title="Không tìm thấy hộ phù hợp"
+                                        actions={
+                                            <Button color="secondary" onPress={vm.clearFilters}>
+                                                Xóa bộ lọc
+                                            </Button>
+                                        }
+                                    />
+                                ) : (
+                                    <TableEmptyState
+                                        icon={Icon}
+                                        title="Chưa có khoản thu"
+                                        description={readOnly ? "Thống kê sẽ xuất hiện khi có đợt thu." : "Tạo đợt thu trước khi ghi nhận thanh toán."}
+                                    />
+                                )
+                            }
                             rows={vm.rows.map((row) => {
                                 const status = isContribution
                                     ? row.completed
@@ -110,7 +122,7 @@ const FeeLedgerView = ({ readOnly = false }: { readOnly?: boolean }) => {
                                 };
                             })}
                         />
-                    </TableCard.Root>
+                    </ListTableCard>
                 </>
             )}
             {!readOnly && payment && (

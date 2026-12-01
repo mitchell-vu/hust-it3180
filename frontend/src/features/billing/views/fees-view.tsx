@@ -1,8 +1,10 @@
 import { DotsVertical, Pencil01, Plus, ReceiptCheck, SearchLg, Trash01 } from "@untitledui/icons";
+import { ListTableCard } from "@/components/ui/list-table-card";
 import { AppModal } from "@/components/ui/modals/app-modal";
 import { ConfirmDialog } from "@/components/ui/modals/confirm-dialog";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { StatusView } from "@/components/ui/status-view";
+import { TableEmptyState } from "@/components/ui/table-empty-state";
 import { TableCard } from "@/components/untitledui/application/table/table";
 import { Button } from "@/components/untitledui/base/buttons/button";
 import { ButtonUtility } from "@/components/untitledui/base/buttons/button-utility";
@@ -51,7 +53,7 @@ export const FeesView = () => {
             {vm.error ? (
                 <StatusView icon={ReceiptCheck} title="Không tải được khoản thu" description={vm.error} actions={<Button onPress={vm.retry}>Thử lại</Button>} />
             ) : (
-                <TableCard.Root aria-busy={vm.loading}>
+                <ListTableCard aria-busy={vm.loading}>
                     <TableCard.Header
                         title="Danh sách khoản thu"
                         className="md:items-center"
@@ -72,7 +74,30 @@ export const FeesView = () => {
                         title="Danh sách khoản thu"
                         columns={columns}
                         loading={vm.loading}
-                        empty={vm.search.trim() ? "Không tìm thấy khoản thu." : "Chưa có khoản thu."}
+                        empty={
+                            vm.search.trim() ? (
+                                <TableEmptyState
+                                    icon={SearchLg}
+                                    title="Không tìm thấy khoản thu"
+                                    actions={
+                                        <Button color="secondary" onPress={() => vm.setSearch("")}>
+                                            Xóa tìm kiếm
+                                        </Button>
+                                    }
+                                />
+                            ) : (
+                                <TableEmptyState
+                                    icon={ReceiptCheck}
+                                    title="Chưa có khoản thu"
+                                    description="Tạo đợt thu để ghi nhận thanh toán theo hộ."
+                                    actions={
+                                        <Button iconLeading={Plus} onPress={() => vm.open("edit")}>
+                                            Tạo khoản thu
+                                        </Button>
+                                    }
+                                />
+                            )
+                        }
                         rows={vm.matches.map((fee) => ({
                             id: fee.id,
                             onAction: () => vm.open("edit", fee),
@@ -86,7 +111,7 @@ export const FeesView = () => {
                             ],
                         }))}
                     />
-                </TableCard.Root>
+                </ListTableCard>
             )}
             {modal?.type === "edit" && (
                 <AppModal

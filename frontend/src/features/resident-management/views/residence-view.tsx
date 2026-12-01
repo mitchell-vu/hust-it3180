@@ -1,9 +1,11 @@
 import { Building07, DotsVertical, HomeLine, Passport, Pencil01, Plus, SearchLg, Trash01, Users01 } from "@untitledui/icons";
+import { ListTableCard } from "@/components/ui/list-table-card";
 import { AppModal } from "@/components/ui/modals/app-modal";
 import { ConfirmDialog } from "@/components/ui/modals/confirm-dialog";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton/skeleton";
 import { StatusView } from "@/components/ui/status-view";
+import { TableEmptyState } from "@/components/ui/table-empty-state";
 import { Table, TableCard } from "@/components/untitledui/application/table/table";
 import { Button } from "@/components/untitledui/base/buttons/button";
 import { ButtonUtility } from "@/components/untitledui/base/buttons/button-utility";
@@ -62,7 +64,7 @@ const ResidenceView = <K extends ResidenceKind>({ kind, definition }: { kind: K;
                     }
                 />
             ) : (
-                <TableCard.Root aria-busy={vm.load.loading}>
+                <ListTableCard aria-busy={vm.load.loading}>
                     <TableCard.Header
                         title={`Danh sách ${singular}`}
                         className="md:items-center"
@@ -91,11 +93,32 @@ const ResidenceView = <K extends ResidenceKind>({ kind, definition }: { kind: K;
                         ) : (
                             <Table.Body
                                 items={vm.records}
-                                renderEmptyState={() => (
-                                    <p className="px-6 py-10 text-center text-sm text-tertiary">
-                                        {vm.search.trim() ? "Không tìm thấy kết quả." : (prerequisite ?? `Chưa có ${singular}.`)}
-                                    </p>
-                                )}
+                                renderEmptyState={() =>
+                                    vm.search.trim() ? (
+                                        <TableEmptyState
+                                            icon={SearchLg}
+                                            title="Không tìm thấy kết quả"
+                                            actions={
+                                                <Button color="secondary" onPress={() => vm.setSearch("")}>
+                                                    Xóa tìm kiếm
+                                                </Button>
+                                            }
+                                        />
+                                    ) : (
+                                        <TableEmptyState
+                                            icon={Icon}
+                                            title={`Chưa có ${singular}`}
+                                            description={prerequisite}
+                                            actions={
+                                                !prerequisite && (
+                                                    <Button iconLeading={Plus} onPress={() => vm.openEdit()}>
+                                                        Thêm {singular}
+                                                    </Button>
+                                                )
+                                            }
+                                        />
+                                    )
+                                }
                             >
                                 {(record) => (
                                     <Table.Row id={record.id} onAction={() => vm.openEdit(record)} className="cursor-pointer">
@@ -115,7 +138,7 @@ const ResidenceView = <K extends ResidenceKind>({ kind, definition }: { kind: K;
                             </Table.Body>
                         )}
                     </Table>
-                </TableCard.Root>
+                </ListTableCard>
             )}
             {dialog?.type === "edit" && (
                 <AppModal
