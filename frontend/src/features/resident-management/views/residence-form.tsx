@@ -11,12 +11,13 @@ interface ResidenceFormProps<K extends ResidenceKind> {
     recordId?: string;
     errors: Partial<Record<string, string>>;
     busy: boolean;
+    lockedField?: ResidenceField<K>["key"];
     onChange: (field: ResidenceField<K>["key"], value: string) => void;
 }
 
 const NO_SELECTION = "none";
 
-export const ResidenceForm = <K extends ResidenceKind>({ definition, draft, data, recordId, errors, busy, onChange }: ResidenceFormProps<K>) => (
+export const ResidenceForm = <K extends ResidenceKind>({ definition, draft, data, recordId, errors, busy, lockedField, onChange }: ResidenceFormProps<K>) => (
     <div className="grid gap-4 sm:grid-cols-2">
         {definition.fields.map((field) => {
             const range = definition.dateRange;
@@ -39,7 +40,7 @@ export const ResidenceForm = <K extends ResidenceKind>({ definition, draft, data
             const options = field.options?.(data, recordId);
             const value = String(draft[field.key]);
             const hint = errors[field.key];
-            const props = { label: field.label, isRequired: field.required, isDisabled: busy, isInvalid: !!hint };
+            const props = { label: field.label, isRequired: field.required, isDisabled: busy || field.key === lockedField, isInvalid: !!hint };
             if (options) {
                 const items = field.required ? options : [{ id: NO_SELECTION, label: "Chưa chỉ định" }, ...options];
                 return (

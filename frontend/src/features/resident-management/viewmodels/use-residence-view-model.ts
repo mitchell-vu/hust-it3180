@@ -22,6 +22,7 @@ export const useResidenceViewModel = <K extends ResidenceKind>(kind: K, definiti
     const [isDialogOpen, setIsDialogOpen] = useState(false);
     const [errors, setErrors] = useState<Partial<Record<string, string>>>({});
     const [memberDraft, setMemberDraft] = useState<ResidenceDraft<"residents">>();
+    const [isMemberOpen, setIsMemberOpen] = useState(false);
     const [memberErrors, setMemberErrors] = useState<Partial<Record<string, string>>>({});
     const [busy, setBusy] = useState(false);
     const [load, setLoad] = useState<{ loading: boolean; error?: string }>({ loading: true });
@@ -60,6 +61,7 @@ export const useResidenceViewModel = <K extends ResidenceKind>(kind: K, definiti
     const openEdit = (record?: ResidenceRecord<K>) => {
         setErrors({});
         setMemberDraft(undefined);
+        setIsMemberOpen(false);
         openDialog({
             type: "edit",
             id: record?.id,
@@ -98,14 +100,15 @@ export const useResidenceViewModel = <K extends ResidenceKind>(kind: K, definiti
         if (kind !== "households" || dialog?.type !== "edit" || !dialog.id) return;
         setMemberErrors({});
         setMemberDraft({ ...residentDefinition.empty, householdId: dialog.id });
+        setIsMemberOpen(true);
     };
 
     const saveMember = async () => {
-        if (!isDialogOpen || busy || !memberDraft) return;
+        if (!isDialogOpen || !isMemberOpen || busy || !memberDraft) return;
         setBusy(true);
         try {
             setData(await repository.save("residents", normalizeDraft(residentDefinition, memberDraft)));
-            setMemberDraft(undefined);
+            setIsMemberOpen(false);
             toast.add({ type: "success", title: "Đã thêm thành viên vào hộ" });
         } catch (error) {
             if (error instanceof ValidationError) {
@@ -122,9 +125,11 @@ export const useResidenceViewModel = <K extends ResidenceKind>(kind: K, definiti
     return {
         data,
         memberDraft,
+        isMemberOpen,
+        saveMember,
         memberErrors,
         startMember,
-        cancelMember: () => setMemberDraft(undefined),
+        cancelMember: () => setIsMemberOpen(false),
         changeMember: (field: keyof ResidenceDraft<"residents">, value: string) => {
             setMemberDraft((current) => current && { ...current, [field]: value });
             setMemberErrors((current) => ({ ...current, [field]: undefined }));
@@ -147,7 +152,7 @@ export const useResidenceViewModel = <K extends ResidenceKind>(kind: K, definiti
         changeField,
         save: () => {
             if (dialog?.type !== "edit") return;
-            if (memberDraft) return saveMember();
+            if (isMemberOpen) return;
             return commit(() => repository.save(kind, normalizeDraft(definition, dialog.draft), dialog.id), `Đã lưu ${definition.singular}`);
         },
         remove: () => {

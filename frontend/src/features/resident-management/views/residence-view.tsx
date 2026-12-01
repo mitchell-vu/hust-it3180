@@ -1,6 +1,5 @@
 import { Building07, DotsVertical, HomeLine, Passport, Pencil01, Plus, SearchLg, Trash01, Users01 } from "@untitledui/icons";
 import { ListTableCard } from "@/components/ui/list-table-card";
-import { AppModal } from "@/components/ui/modals/app-modal";
 import { ConfirmDialog } from "@/components/ui/modals/confirm-dialog";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton/skeleton";
@@ -24,7 +23,7 @@ import { residenceRepository } from "../resident-management.container";
 import { useResidenceViewModel } from "../viewmodels/use-residence-view-model";
 import { HouseholdMembers } from "./household-members";
 import { ResidenceContext } from "./residence-context";
-import { ResidenceForm } from "./residence-form";
+import { ResidenceEditorModal } from "./residence-editor-modal";
 
 const SKELETON_ROWS = ["loading-1", "loading-2", "loading-3", "loading-4", "loading-5"];
 
@@ -142,48 +141,37 @@ const ResidenceView = <K extends ResidenceKind>({ kind, definition }: { kind: K;
                 </ListTableCard>
             )}
             {dialog?.type === "edit" && (
-                <AppModal
+                <ResidenceEditorModal
                     isOpen={isDialogOpen}
                     onClose={vm.close}
                     icon={Icon}
-                    size="md"
-                    title={`${dialog.id ? "Sửa" : "Thêm"} ${singular}`}
-                    isBusy={vm.busy}
-                    onSubmit={vm.save}
-                    footer={
-                        <>
-                            <Button color="secondary" onPress={vm.close} isDisabled={vm.busy}>
-                                Hủy
-                            </Button>
-                            <Button type="submit" isDisabled={!!vm.memberDraft} isLoading={vm.busy && !vm.memberDraft} showTextWhileLoading>
-                                Lưu
-                            </Button>
-                        </>
-                    }
+                    definition={definition}
+                    recordId={dialog.id}
+                    draft={dialog.draft}
+                    data={vm.data}
+                    errors={vm.errors}
+                    busy={vm.busy && !vm.isMemberOpen}
+                    onChange={vm.changeField}
+                    onSave={vm.save}
                 >
-                    <ResidenceForm
-                        definition={definition}
-                        draft={dialog.draft}
-                        recordId={dialog.id}
-                        data={vm.data}
-                        errors={vm.errors}
-                        busy={vm.busy || !!vm.memberDraft}
-                        onChange={vm.changeField}
-                    />
-                    {kind === "households" && dialog.id && (
-                        <HouseholdMembers
-                            householdId={dialog.id}
-                            data={vm.data}
-                            draft={vm.memberDraft}
-                            errors={vm.memberErrors}
-                            busy={vm.busy}
-                            onAdd={vm.startMember}
-                            onCancel={vm.cancelMember}
-                            onChange={vm.changeMember}
-                        />
-                    )}
+                    {kind === "households" && dialog.id && <HouseholdMembers householdId={dialog.id} data={vm.data} busy={vm.busy} onAdd={vm.startMember} />}
                     {dialog.id && <ResidenceContext kind={kind} recordId={dialog.id} data={vm.data} />}
-                </AppModal>
+                </ResidenceEditorModal>
+            )}
+            {vm.memberDraft && (
+                <ResidenceEditorModal
+                    isOpen={vm.isMemberOpen}
+                    onClose={vm.cancelMember}
+                    icon={Users01}
+                    definition={residentDefinition}
+                    draft={vm.memberDraft}
+                    data={vm.data}
+                    errors={vm.memberErrors}
+                    busy={vm.busy}
+                    lockedField="householdId"
+                    onChange={vm.changeMember}
+                    onSave={vm.saveMember}
+                />
             )}
             {dialog?.type === "remove" && (
                 <ConfirmDialog
