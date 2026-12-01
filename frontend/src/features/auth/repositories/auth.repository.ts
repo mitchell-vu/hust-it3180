@@ -7,8 +7,8 @@ import type { AuthUser } from "../models/auth.model";
  *   POST /auth/forgot-password/verify → verifyResetOtp
  *   POST /auth/reset-password         → resetPassword
  *
- * Hiện dùng `MockAuthRepository`. Khi có Spring Boot, viết `ApiAuthRepository`
- * implement interface này rồi đổi trong `auth.container.ts`; Service/ViewModel/View giữ nguyên.
+ * Hiện dùng `MockAuthRepository`. Khi có backend NestJS, viết `ApiAuthRepository`
+ * implement interface này rồi đổi trong `auth.container.ts`; ViewModel/View giữ nguyên.
  */
 export interface AuthRepository {
     /** @throws InvalidCredentialsError */

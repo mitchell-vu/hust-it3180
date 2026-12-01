@@ -32,12 +32,12 @@ View → ViewModel → Repository → (Mock | API backend)
 | **Repository** | Đọc/ghi dữ liệu (API, localStorage, mock)                                               | Validate form, biết về React                     |
 | **Model**      | Kiểu, hằng số, lớp lỗi, hàm validate thuần (`assertValid*` ném `ValidationError`)       | Phụ thuộc lớp nào khác (trừ `core/`)             |
 
-> Không có lớp Service ở frontend: nghiệp vụ thật (tính phí, lập danh sách thu, thống kê…) nằm ở backend Spring Boot.
+> Không có lớp Service ở frontend: nghiệp vụ thật (tính phí, lập danh sách thu, thống kê…) nằm ở backend NestJS.
 > Frontend chỉ validate để báo lỗi sớm cho người dùng, và các quy tắc đó là hàm thuần trong `models/`.
 
 ## Chuyển từ mock sang backend
 
-1. Viết `ApiAuthRepository implements AuthRepository` gọi Spring Boot.
+1. Viết `ApiAuthRepository implements AuthRepository` gọi API NestJS.
 2. Đổi một dòng trong `auth.container.ts`.
 
 ViewModel và View không phải sửa.

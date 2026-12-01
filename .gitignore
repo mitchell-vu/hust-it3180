@@ -1,0 +1,3 @@
+# Claude Code: cấu hình preview riêng từng máy
+.claude/launch.json
+.claude/settings.local.json
