@@ -18,16 +18,11 @@ export const HouseholdMembers = ({ householdId, data, busy, onAdd }: HouseholdMe
 
     return (
         <section className="flex flex-col gap-3 border-t border-secondary pt-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2">
-                    <h3 className="text-sm font-semibold text-primary">Thành viên trong hộ</h3>
-                    <Badge size="sm" color="gray" type="modern">
-                        {members.length}
-                    </Badge>
-                </div>
-                <Button type="button" size="sm" color="secondary" iconLeading={Plus} isDisabled={busy} onPress={onAdd}>
-                    Thêm thành viên
-                </Button>
+            <div className="flex items-center gap-2">
+                <h3 className="text-sm font-semibold text-primary">Thành viên trong hộ</h3>
+                <Badge size="sm" color="gray" type="modern">
+                    {members.length}
+                </Badge>
             </div>
             {members.length > 0 ? (
                 <ul className="max-h-48 divide-y divide-secondary overflow-y-auto rounded-lg border border-secondary px-3">
@@ -48,6 +43,9 @@ export const HouseholdMembers = ({ householdId, data, busy, onAdd }: HouseholdMe
             ) : (
                 <p className="text-sm text-tertiary">Chưa có thành viên.</p>
             )}
+            <Button type="button" size="sm" color="secondary" iconLeading={Plus} isDisabled={busy} onPress={onAdd} className="self-start">
+                Thêm thành viên
+            </Button>
         </section>
     );
 };

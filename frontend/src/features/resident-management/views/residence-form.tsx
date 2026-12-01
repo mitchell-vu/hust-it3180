@@ -40,7 +40,13 @@ export const ResidenceForm = <K extends ResidenceKind>({ definition, draft, data
             const options = field.options?.(data, recordId);
             const value = String(draft[field.key]);
             const hint = errors[field.key];
-            const props = { label: field.label, isRequired: field.required, isDisabled: busy || field.key === lockedField, isInvalid: !!hint };
+            const props = {
+                label: field.label,
+                className: field.fullWidth ? "sm:col-span-2" : undefined,
+                isRequired: field.required,
+                isDisabled: busy || field.key === lockedField,
+                isInvalid: !!hint,
+            };
             if (options) {
                 const items = field.required ? options : [{ id: NO_SELECTION, label: "Chưa chỉ định" }, ...options];
                 return (

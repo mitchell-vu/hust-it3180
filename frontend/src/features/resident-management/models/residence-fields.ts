@@ -9,6 +9,7 @@ export interface ResidenceField<K extends ResidenceKind> {
     key: keyof ResidenceDraft<K> & string;
     label: string;
     required?: boolean;
+    fullWidth?: boolean;
     placeholder?: string;
     toInput?: (value: string) => string;
     fromInput?: (value: string) => string;
@@ -69,6 +70,7 @@ export const householdDefinition: ResidenceDefinition<"households"> = {
         {
             key: "headId",
             label: "Chủ hộ",
+            fullWidth: true,
             options: (data, id) =>
                 data.residents
                     .filter((item) => item.householdId === id && item.status === "active")
