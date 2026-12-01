@@ -1,4 +1,4 @@
-import { BarChartSquare02, CoinsHand, SearchLg } from "@untitledui/icons";
+import { BarChartSquare02, Clock, CoinsHand, ReceiptCheck, SearchLg, Users01 } from "@untitledui/icons";
 import { ListTableCard } from "@/components/ui/list-table-card";
 import { MetricGrid } from "@/components/ui/metric-grid";
 import { AppModal } from "@/components/ui/modals/app-modal";
@@ -24,17 +24,21 @@ const paymentDate = new Intl.DateTimeFormat("vi-VN", { dateStyle: "short", timeS
 
 const FeeTotals = ({ fee }: { fee: Fee }) => {
     const total = summarizeFee(fee);
-    const values = [
+    const metrics = [
         ...(fee.type === "contribution"
             ? []
             : [
-                  ["Phải thu", formatMoney(total.due)],
-                  ["Còn phải thu", formatMoney(total.remaining)],
+                  { label: "Phải thu", value: formatMoney(total.due), icon: ReceiptCheck },
+                  { label: "Còn phải thu", value: formatMoney(total.remaining), icon: Clock },
               ]),
-        ["Đã thu", formatMoney(total.paid)],
-        [fee.type === "contribution" ? "Hộ đã đóng góp" : "Hộ đã nộp đủ", `${total.completed}/${fee.charges.length}`],
+        { label: "Đã thu", value: formatMoney(total.paid), icon: CoinsHand },
+        {
+            label: fee.type === "contribution" ? "Hộ đã đóng góp" : "Hộ đã nộp đủ",
+            value: `${total.completed}/${fee.charges.length}`,
+            icon: Users01,
+        },
     ];
-    return <MetricGrid metrics={values.map(([label, value]) => ({ label, value }))} />;
+    return <MetricGrid metrics={metrics} />;
 };
 
 const FeeLedgerView = ({ readOnly = false }: { readOnly?: boolean }) => {
