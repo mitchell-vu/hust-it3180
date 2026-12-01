@@ -10,7 +10,7 @@ export const ForbiddenView = () => (
         description="Vai trò của bạn chưa được cấp quyền cho chức năng này. Liên hệ quản trị viên nếu cần thêm quyền."
         actions={
             <Button color="secondary" size="lg" iconLeading={HomeLine} href="/">
-                Về trang tổng quan
+                Về trang chính
             </Button>
         }
     />

@@ -1,8 +1,7 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import { AccountSettingsView, CHANGE_PASSWORD_PATH, PROFILE_PATH } from "@/features/account";
-import { FORGOT_PASSWORD_PATH, ForgotPasswordView, GuestOnly, LOGIN_PATH, LoginView, RequireAuth, RequirePermission } from "@/features/auth";
+import { FORGOT_PASSWORD_PATH, ForgotPasswordView, GuestOnly, LOGIN_PATH, LoginView, RequireAuth, RequirePermission, useAuthSession } from "@/features/auth";
 import { COLLECTIONS_PATH, CollectionsView, FEES_PATH, FeesView, REPORTS_PATH, ReportsView } from "@/features/billing";
-import { DashboardView } from "@/features/dashboard";
 import {
     APARTMENTS_PATH,
     ApartmentsView,
@@ -15,6 +14,13 @@ import {
 } from "@/features/resident-management";
 import { USER_MANAGEMENT_PATH, UserManagementView } from "@/features/user-management";
 import { AppLayout } from "./app-layout";
+import { getVisibleNavGroups } from "./navigation";
+
+const DefaultPageRedirect = () => {
+    const { can } = useAuthSession();
+    const firstPage = getVisibleNavGroups(can)[0]?.items[0]?.href;
+    return <Navigate to={firstPage ?? PROFILE_PATH} replace />;
+};
 
 const App = () => (
     <Routes>
@@ -25,7 +31,7 @@ const App = () => (
 
         <Route element={<RequireAuth />}>
             <Route element={<AppLayout />}>
-                <Route index element={<DashboardView />} />
+                <Route index element={<DefaultPageRedirect />} />
 
                 {/* Tài khoản của tôi — mọi người dùng */}
                 <Route path={PROFILE_PATH} element={<AccountSettingsView />} />

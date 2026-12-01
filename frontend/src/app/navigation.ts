@@ -1,5 +1,5 @@
 import type { FC } from "react";
-import { BarChartSquare02, Building07, CoinsHand, HomeLine, LayoutGrid01, Passport, ReceiptCheck, Users01, UsersPlus } from "@untitledui/icons";
+import { BarChartSquare02, Building07, CoinsHand, HomeLine, Passport, ReceiptCheck, Users01, UsersPlus } from "@untitledui/icons";
 import type { Permission } from "@/features/auth";
 import { COLLECTIONS_PATH, FEES_PATH, REPORTS_PATH } from "@/features/billing";
 import { APARTMENTS_PATH, HOUSEHOLDS_PATH, RESIDENCY_PATH, RESIDENTS_PATH } from "@/features/resident-management";
@@ -30,9 +30,6 @@ export interface AppNavGroup {
  * Tra cứu / tìm kiếm nằm ngay trong từng màn danh sách.
  */
 export const NAV_GROUPS: AppNavGroup[] = [
-    {
-        items: [{ label: "Tổng quan", href: "/", icon: LayoutGrid01, description: "Số liệu tổng hợp về dân cư và tình hình thu phí." }],
-    },
     {
         label: "Dân cư",
         items: [
