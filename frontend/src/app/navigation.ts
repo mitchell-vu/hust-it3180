@@ -1,7 +1,7 @@
 import type { FC } from "react";
 import { BarChartSquare02, Building07, CoinsHand, HomeLine, LayoutGrid01, Passport, ReceiptCheck, Users01, UsersPlus } from "@untitledui/icons";
 import type { Permission } from "@/features/auth";
-import { COLLECTIONS_PATH, FEES_PATH } from "@/features/billing";
+import { COLLECTIONS_PATH, FEES_PATH, REPORTS_PATH } from "@/features/billing";
 import { APARTMENTS_PATH, HOUSEHOLDS_PATH, RESIDENCY_PATH, RESIDENTS_PATH } from "@/features/resident-management";
 import { USER_MANAGEMENT_PATH } from "@/features/user-management";
 
@@ -85,7 +85,7 @@ export const NAV_GROUPS: AppNavGroup[] = [
             },
             {
                 label: "Thống kê",
-                href: "/reports",
+                href: REPORTS_PATH,
                 icon: BarChartSquare02,
                 permission: "reports.view",
                 description: "Thống kê số tiền đã thu, hộ đã nộp / chưa nộp theo từng khoản thu.",
@@ -105,11 +105,6 @@ export const NAV_GROUPS: AppNavGroup[] = [
         ],
     },
 ];
-
-/** Các mục chưa làm (hiện trang "đang phát triển"). */
-export const PLACEHOLDER_ITEMS = NAV_GROUPS.flatMap((g) => g.items).filter(
-    (item) => !["/", USER_MANAGEMENT_PATH, APARTMENTS_PATH, HOUSEHOLDS_PATH, RESIDENTS_PATH, RESIDENCY_PATH, FEES_PATH, COLLECTIONS_PATH].includes(item.href),
-);
 
 /** Lọc menu theo quyền, bỏ các nhóm không còn mục nào. */
 export const getVisibleNavGroups = (can: (permission: Permission) => boolean) =>
