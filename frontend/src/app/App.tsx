@@ -1,6 +1,16 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import { AccountSettingsView, CHANGE_PASSWORD_PATH, PROFILE_PATH } from "@/features/account";
 import { FORGOT_PASSWORD_PATH, ForgotPasswordView, GuestOnly, LOGIN_PATH, LoginView, RequireAuth, RequirePermission } from "@/features/auth";
+import {
+    APARTMENTS_PATH,
+    ApartmentsView,
+    HOUSEHOLDS_PATH,
+    HouseholdsView,
+    RESIDENCY_PATH,
+    RESIDENTS_PATH,
+    ResidencyView,
+    ResidentsView,
+} from "@/features/resident-management";
 import { USER_MANAGEMENT_PATH, UserManagementView } from "@/features/user-management";
 import { ComingSoonPage } from "@/pages/coming-soon-page";
 import { HomePage } from "@/pages/home-page";
@@ -25,6 +35,13 @@ const App = () => (
                 {/* Quản trị tài khoản — chỉ Admin */}
                 <Route element={<RequirePermission permission="accounts.manage" />}>
                     <Route path={USER_MANAGEMENT_PATH} element={<UserManagementView />} />
+                </Route>
+
+                <Route element={<RequirePermission permission="residents.manage" />}>
+                    <Route path={APARTMENTS_PATH} element={<ApartmentsView />} />
+                    <Route path={HOUSEHOLDS_PATH} element={<HouseholdsView />} />
+                    <Route path={RESIDENCY_PATH} element={<ResidencyView />} />
+                    <Route path={RESIDENTS_PATH} element={<ResidentsView />} />
                 </Route>
 
                 {/* Các chức năng V1 chưa làm, vẫn chặn theo quyền */}
