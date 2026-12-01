@@ -15,7 +15,7 @@ interface AppModalProps {
     iconColor?: "brand" | "gray" | "error" | "warning" | "success";
     /** Nội dung chính (các ô nhập...). */
     children?: ReactNode;
-    /** Các nút ở chân modal (dùng Button size="md"); trên desktop chia đều thành lưới 2 cột. */
+    /** Các nút ở chân modal (dùng Button size="md"); trên desktop, một nút chiếm cả hàng và hai nút chia đều hai cột. */
     footer: ReactNode;
     /** Có truyền thì nội dung + chân modal được bọc trong `<form>` để Enter là submit. */
     onSubmit?: () => void;
@@ -52,7 +52,7 @@ export const AppModal = ({
             )}
             <div
                 className={cx(
-                    "z-10 flex flex-1 flex-col-reverse gap-3 p-4 pt-6 *:grow sm:grid sm:grid-cols-2 sm:px-6 sm:pt-8 sm:pb-6",
+                    "z-10 flex flex-1 flex-col-reverse gap-3 p-4 pt-6 *:grow sm:grid sm:grid-cols-2 sm:px-6 sm:pt-8 sm:pb-6 sm:[&>*:only-child]:col-span-full",
                     scrollBody && "flex-none",
                 )}
             >
