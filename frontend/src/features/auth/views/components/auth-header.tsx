@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { BackgroundPattern } from "@/components/shared-assets/background-patterns";
+import { BackgroundPattern } from "@/components/untitledui/shared-assets/background-patterns";
 
 interface AuthHeaderProps {
     /** Logo hoặc FeaturedIcon hiển thị trên lưới nền. */

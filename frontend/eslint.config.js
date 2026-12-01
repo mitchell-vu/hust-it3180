@@ -10,13 +10,7 @@ export default defineConfig([
     globalIgnores(["dist"]),
     {
         files: ["**/*.{ts,tsx}"],
-        extends: [
-            js.configs.recommended,
-            tseslint.configs.recommended,
-            reactHooks.configs.flat.recommended,
-            reactRefresh.configs.vite,
-            prettier, // tắt các rule định dạng xung đột với Prettier
-        ],
+        extends: [js.configs.recommended, tseslint.configs.recommended, reactHooks.configs.flat.recommended, reactRefresh.configs.vite, prettier],
         languageOptions: {
             globals: globals.browser,
         },

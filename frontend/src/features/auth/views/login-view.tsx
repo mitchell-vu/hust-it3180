@@ -1,11 +1,10 @@
-import { Button } from "@/components/base/buttons/button";
-import { Checkbox } from "@/components/base/checkbox/checkbox";
-import { Input } from "@/components/base/input/input";
-import { UntitledLogoMinimal } from "@/components/foundations/logo/untitledui-logo-minimal";
+import { Button } from "@/components/untitledui/base/buttons/button";
+import { Checkbox } from "@/components/untitledui/base/checkbox/checkbox";
+import { Input } from "@/components/untitledui/base/input/input";
+import { UntitledLogoMinimal } from "@/components/untitledui/foundations/logo/untitledui-logo-minimal";
 import { REMEMBER_SESSION_DAYS } from "../models/auth.model";
 import { useLoginViewModel } from "../viewmodels/use-login-view-model";
 import { AuthHeader } from "./components/auth-header";
-import { FormAlert } from "./components/form-alert";
 
 export const LoginView = () => {
     const vm = useLoginViewModel();
@@ -76,9 +75,6 @@ export const LoginView = () => {
                                     Quên mật khẩu
                                 </Button>
                             </div>
-
-                            {vm.successMessage && <FormAlert type="success">{vm.successMessage}</FormAlert>}
-                            {vm.formError && <FormAlert type="error">{vm.formError}</FormAlert>}
 
                             <Button type="submit" size="lg" isLoading={vm.isSubmitting} showTextWhileLoading>
                                 Đăng nhập

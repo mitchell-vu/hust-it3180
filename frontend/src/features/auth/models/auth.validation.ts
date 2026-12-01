@@ -1,4 +1,4 @@
-import { ValidationError } from "@/core/errors";
+import { assertNoErrors, emailError } from "@/core/validation";
 import { type LoginField, type LoginInput, MIN_PASSWORD_LENGTH, RESET_OTP_LENGTH, type ResetPasswordField } from "./auth.model";
 
 /**
@@ -6,17 +6,8 @@ import { type LoginField, type LoginInput, MIN_PASSWORD_LENGTH, RESET_OTP_LENGTH
  * Mỗi hàm `assert*` ném `ValidationError` (lỗi gắn theo từng trường) nếu dữ liệu không hợp lệ.
  */
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-const emailError = (email: string): string | undefined => {
-    if (!email.trim()) return "Vui lòng nhập email.";
-    if (!EMAIL_PATTERN.test(email.trim())) return "Email không hợp lệ.";
-};
-
-const assertNoErrors = <F extends string>(errors: Partial<Record<F, string | undefined>>) => {
-    const present = Object.fromEntries(Object.entries(errors).filter(([, message]) => message)) as Partial<Record<F, string>>;
-    if (Object.keys(present).length > 0) throw new ValidationError<F>(present);
-};
+export const newPasswordError = (password: string): string | undefined =>
+    password.length >= MIN_PASSWORD_LENGTH ? undefined : `Mật khẩu phải có ít nhất ${MIN_PASSWORD_LENGTH} ký tự.`;
 
 export const assertValidLogin = ({ email, password }: Pick<LoginInput, "email" | "password">) =>
     assertNoErrors<LoginField>({
@@ -33,6 +24,6 @@ export const assertValidOtp = (otp: string) =>
 
 export const assertValidNewPassword = (password: string, confirmPassword: string) =>
     assertNoErrors<ResetPasswordField>({
-        password: password.length >= MIN_PASSWORD_LENGTH ? undefined : `Mật khẩu phải có ít nhất ${MIN_PASSWORD_LENGTH} ký tự.`,
+        password: newPasswordError(password),
         confirmPassword: confirmPassword === password ? undefined : "Mật khẩu xác nhận không khớp.",
     });

@@ -4,9 +4,13 @@ MVVM + Repository, chia theo **feature**. Mỗi feature (auth, hộ khẩu, kho�
 
 ```
 src/
-├─ core/                     # Dùng chung mọi feature (AppError, ValidationError…)
-├─ components/               # UI kit UntitledUI (không chứa logic nghiệp vụ)
-├─ app/                      # Routes, layout
+├─ core/                     # Dùng chung mọi feature: lỗi (AppError, ValidationError), hàm validate, toast
+├─ components/untitledui/    # UI kit UntitledUI — KHÔNG sửa trực tiếp, xem UNTITLEDUI_CHANGES.md
+├─ components/ui/            # Component của app ghép từ UntitledUI (PageHeader, AppModal, ConfirmDialog, Toaster, Skeleton…)
+├─ utils/                    # Hàm tiện ích (cx, định dạng ngày, chữ viết tắt cho avatar)
+├─ mocks/                    # "Database" giả lập backend (localStorage); xoá khi có API thật
+├─ pages/                    # Trang đơn giản chưa thuộc feature nào (tổng quan, "đang phát triển")
+├─ app/                      # Routes, layout, sidebar, menu theo quyền (navigation.ts)
 └─ features/<feature>/
    ├─ models/                # Kiểu dữ liệu, hằng số, lỗi nghiệp vụ, hàm validate (thuần, không React)
    ├─ repositories/          # Truy cập dữ liệu: interface + bản Mock / Api
@@ -35,18 +39,63 @@ View → ViewModel → Repository → (Mock | API backend)
 > Không có lớp Service ở frontend: nghiệp vụ thật (tính phí, lập danh sách thu, thống kê…) nằm ở backend NestJS.
 > Frontend chỉ validate để báo lỗi sớm cho người dùng, và các quy tắc đó là hàm thuần trong `models/`.
 
+## Thông báo (toast)
+
+Mọi thông báo thành công / lỗi chung đều hiện bằng toast ở góc dưới bên phải, không đặt hộp thông báo trong form.
+API theo shadcn/ui, dựng trên Toast của React Aria, giao diện theo notification của UntitledUI.
+
+```ts
+import { toast } from "@/core/toast";
+
+toast.add({ type: "success", title: "Đã lưu thông tin cá nhân" });
+toast.add({ type: "error", title: "Không lưu được", description: getErrorMessage(error) });
+toast.add({ title: "Đã xoá", action: { label: "Hoàn tác", onPress: undo } });
+await toast.promise(save(), { loading: "Đang lưu...", success: "Đã lưu", error: "Không lưu được" });
+```
+
+- `type`: `success` | `info` (mặc định) | `warning` | `error` | `loading`. Tự ẩn sau 5 giây (`loading` không tự ẩn; `timeout: 0` để giữ lại).
+- Lỗi gắn với **một ô nhập** (email sai, mật khẩu ngắn…) vẫn hiện ngay dưới ô đó, không dùng toast.
+- Lỗi **tải dữ liệu** của cả màn hình hiện bằng `StatusView` / `EmptyState` kèm nút "Thử lại".
+
+## Các feature hiện có
+
+| Feature           | Màn hình                                       | Ai dùng                   |
+| ----------------- | ---------------------------------------------- | ------------------------- |
+| `auth`            | Đăng nhập, quên mật khẩu, phiên, phân quyền    | Tất cả                    |
+| `account`         | Tài khoản của tôi: sửa thông tin, đổi mật khẩu | Tất cả người đã đăng nhập |
+| `user-management` | Quản trị tài khoản: tạo, phân quyền, khoá, xoá | Admin (`accounts.manage`) |
+
+## Phân quyền
+
+Mỗi tài khoản có một vai trò; mỗi vai trò có một tập quyền (`features/auth/models/permission.model.ts`).
+Menu và route kiểm tra theo **quyền**, không theo vai trò.
+
+| Vai trò                    | `accounts.manage` | `residents.manage` | `fees.manage` | `reports.view` |
+| -------------------------- | :---------------: | :----------------: | :-----------: | :------------: |
+| Quản trị viên (`admin`)    |         ✓         |         ✓          |       ✓       |       ✓        |
+| Quản lý dân cư (`manager`) |                   |         ✓          |               |       ✓        |
+| Kế toán (`accountant`)     |                   |                    |       ✓       |       ✓        |
+
+- Thêm mục menu: khai báo trong `src/app/navigation.ts` kèm `permission`.
+- Chặn route: bọc bằng `<RequirePermission permission="..." />` (không đủ quyền → trang 403).
+- Trong component: `const { can } = useAuthSession(); can("fees.manage")`.
+
 ## Chuyển từ mock sang backend
 
-1. Viết `ApiAuthRepository implements AuthRepository` gọi API NestJS.
-2. Đổi một dòng trong `auth.container.ts`.
+1. Viết `Api<Tên>Repository implements <Tên>Repository` gọi API NestJS (endpoint dự kiến ghi trong comment của từng interface).
+2. Đổi một dòng trong `<feature>.container.ts`.
+3. Xoá thư mục `src/mocks/`.
 
 ViewModel và View không phải sửa.
 
-## Tài khoản & dữ liệu mock (feature auth)
+## Tài khoản mẫu (mock)
 
-| Email                | Mật khẩu  | Vai trò |
-| -------------------- | --------- | ------- |
-| admin@bluemoon.vn    | Admin@123 | admin   |
-| nhanvien@bluemoon.vn | Staff@123 | staff   |
+| Email               | Mật khẩu    | Vai trò        | Trạng thái |
+| ------------------- | ----------- | -------------- | ---------- |
+| admin@bluemoon.vn   | Admin@123   | Quản trị viên  | Hoạt động  |
+| quanly@bluemoon.vn  | Manager@123 | Quản lý dân cư | Hoạt động  |
+| ketoan@bluemoon.vn  | Ketoan@123  | Kế toán        | Hoạt động  |
+| levancu@bluemoon.vn | Levancu@123 | Kế toán        | Đã khoá    |
 
-OTP quên mật khẩu: `123456`. Mật khẩu đổi qua "Quên mật khẩu" lưu ở localStorage key `bluemoon.auth.password-overrides` (xoá key để về mật khẩu gốc).
+- OTP quên mật khẩu: `123456`.
+- Dữ liệu lưu ở localStorage key `bluemoon.mock-db.accounts`. Xoá key này để về dữ liệu mẫu ban đầu.

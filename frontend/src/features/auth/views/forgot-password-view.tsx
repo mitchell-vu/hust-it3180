@@ -1,12 +1,11 @@
 import { ArrowLeft, CheckCircle, Key01, Lock01, Mail01 } from "@untitledui/icons";
-import { Button } from "@/components/base/buttons/button";
-import { Input } from "@/components/base/input/input";
-import { PinInput } from "@/components/base/input/pin-input";
-import { FeaturedIcon } from "@/components/foundations/featured-icon/featured-icon";
+import { Button } from "@/components/untitledui/base/buttons/button";
+import { Input } from "@/components/untitledui/base/input/input";
+import { PinInput } from "@/components/untitledui/base/input/pin-input";
+import { FeaturedIcon } from "@/components/untitledui/foundations/featured-icon/featured-icon";
 import { cx } from "@/utils/cx";
 import { type ForgotPasswordViewModel, useForgotPasswordViewModel } from "../viewmodels/use-forgot-password-view-model";
 import { AuthHeader } from "./components/auth-header";
-import { FormAlert } from "./components/form-alert";
 
 type StepProps = { vm: ForgotPasswordViewModel };
 
@@ -105,12 +104,6 @@ const OtpStep = ({ vm }: StepProps) => (
                 {vm.fieldErrors.otp && <PinInput.Description isInvalid>{vm.fieldErrors.otp}</PinInput.Description>}
             </PinInput>
 
-            {vm.notice && (
-                <p role="status" className="text-center text-sm text-success-primary">
-                    {vm.notice}
-                </p>
-            )}
-
             <Button type="submit" size="lg" isLoading={vm.isSubmitting} showTextWhileLoading>
                 Xác thực
             </Button>
@@ -171,8 +164,6 @@ const PasswordStep = ({ vm }: StepProps) => (
                     hint={vm.fieldErrors.confirmPassword}
                 />
             </div>
-
-            {vm.formError && <FormAlert type="error">{vm.formError}</FormAlert>}
 
             <Button type="submit" size="lg" isLoading={vm.isSubmitting} showTextWhileLoading>
                 Đặt lại mật khẩu

@@ -4,6 +4,8 @@ import { type AuthUser, REMEMBER_SESSION_DAYS } from "../models/auth.model";
 export interface SessionRepository {
     load(): AuthUser | null;
     save(user: AuthUser, remember: boolean): void;
+    /** Cập nhật thông tin người dùng trong phiên hiện tại, giữ nguyên nơi lưu và hạn dùng. */
+    update(user: AuthUser): void;
     clear(): void;
 }
 
@@ -42,6 +44,19 @@ export class BrowserSessionRepository implements SessionRepository {
         this.clear();
         const session: StoredSession = { user, expiresAt: remember ? Date.now() + REMEMBER_DURATION_MS : null };
         (remember ? localStorage : sessionStorage).setItem(STORAGE_KEY, JSON.stringify(session));
+    }
+
+    update(user: AuthUser): void {
+        for (const storage of [localStorage, sessionStorage]) {
+            const raw = storage.getItem(STORAGE_KEY);
+            if (!raw) continue;
+            try {
+                const session = JSON.parse(raw) as StoredSession;
+                storage.setItem(STORAGE_KEY, JSON.stringify({ ...session, user } satisfies StoredSession));
+            } catch {
+                /* phiên hỏng sẽ bị load() xoá */
+            }
+        }
     }
 
     clear(): void {

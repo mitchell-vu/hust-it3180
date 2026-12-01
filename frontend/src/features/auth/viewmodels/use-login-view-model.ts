@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { ValidationError, getErrorMessage } from "@/core/errors";
+import { toast } from "@/core/toast";
 import { type AuthRouteState, FORGOT_PASSWORD_PATH } from "../auth.routes";
 import type { LoginField } from "../models/auth.model";
 import { useAuthSession } from "./auth-session";
@@ -15,13 +16,19 @@ export const useLoginViewModel = () => {
     const [password, setPassword] = useState("");
     const [remember, setRemember] = useState(false);
     const [fieldErrors, setFieldErrors] = useState<Partial<Record<LoginField, string>>>({});
-    const [formError, setFormError] = useState<string>();
     const [isSubmitting, setIsSubmitting] = useState(false);
+
+    // Vừa quay về từ luồng quên mật khẩu → báo thành công một lần (ref chặn StrictMode gọi effect 2 lần).
+    const passwordResetNotified = useRef(false);
+    useEffect(() => {
+        if (!routeState?.passwordReset || passwordResetNotified.current) return;
+        passwordResetNotified.current = true;
+        toast.add({ type: "success", title: "Đã đặt lại mật khẩu", description: "Vui lòng đăng nhập bằng mật khẩu mới." });
+    }, [routeState?.passwordReset]);
 
     const clearFieldError = (field: LoginField) => setFieldErrors((prev) => ({ ...prev, [field]: undefined }));
 
     const submit = async () => {
-        setFormError(undefined);
         setFieldErrors({});
         setIsSubmitting(true);
         try {
@@ -29,7 +36,7 @@ export const useLoginViewModel = () => {
             navigate(routeState?.from ?? "/", { replace: true });
         } catch (error) {
             if (error instanceof ValidationError) setFieldErrors(error.fieldErrors);
-            else setFormError(getErrorMessage(error));
+            else toast.add({ type: "error", title: "Đăng nhập không thành công", description: getErrorMessage(error) });
             setIsSubmitting(false);
         }
     };
@@ -39,10 +46,7 @@ export const useLoginViewModel = () => {
         password,
         remember,
         fieldErrors,
-        formError,
         isSubmitting,
-        /** Hiện khi vừa quay về từ luồng quên mật khẩu. */
-        successMessage: routeState?.passwordReset && !formError ? "Đặt lại mật khẩu thành công. Vui lòng đăng nhập bằng mật khẩu mới." : undefined,
         forgotPasswordLink: { href: FORGOT_PASSWORD_PATH, state: { email } satisfies AuthRouteState },
 
         setEmail: (value: string) => {

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { ValidationError, getErrorMessage } from "@/core/errors";
+import { toast } from "@/core/toast";
 import { authRepository } from "../auth.container";
 import { type AuthRouteState, LOGIN_PATH } from "../auth.routes";
 import { MIN_PASSWORD_LENGTH, RESET_OTP_LENGTH, type ResetPasswordField } from "../models/auth.model";
@@ -27,22 +28,16 @@ export const useForgotPasswordViewModel = () => {
     const [resetToken, setResetToken] = useState<string>();
 
     const [fieldErrors, setFieldErrors] = useState<Partial<Record<Field, string>>>({});
-    const [formError, setFormError] = useState<string>();
-    const [notice, setNotice] = useState<string>();
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [isResending, setIsResending] = useState(false);
 
-    const resetMessages = () => {
-        setFieldErrors({});
-        setFormError(undefined);
-        setNotice(undefined);
-    };
+    const resetMessages = () => setFieldErrors({});
 
-    /** Lỗi gắn được vào trường → hiện dưới trường đó; còn lại → `fallbackField` hoặc lỗi chung. */
+    /** Lỗi gắn được vào trường → hiện dưới trường đó; còn lại → `fallbackField` hoặc toast lỗi. */
     const handleError = (error: unknown, fallbackField?: Field) => {
         if (error instanceof ValidationError) setFieldErrors(error.fieldErrors);
         else if (fallbackField) setFieldErrors({ [fallbackField]: getErrorMessage(error) });
-        else setFormError(getErrorMessage(error));
+        else toast.add({ type: "error", title: "Không đặt lại được mật khẩu", description: getErrorMessage(error) });
     };
 
     const run = async (action: () => Promise<void>, fallbackField?: Field) => {
@@ -80,8 +75,6 @@ export const useForgotPasswordViewModel = () => {
         password,
         confirmPassword,
         fieldErrors,
-        formError,
-        notice,
         isSubmitting,
         isResending,
         loginLink: { href: LOGIN_PATH, state: { email } satisfies AuthRouteState },
@@ -97,6 +90,7 @@ export const useForgotPasswordViewModel = () => {
                 await requestOtp();
                 setOtp("");
                 setStep("otp");
+                toast.add({ type: "success", title: "Đã gửi mã xác thực", description: `Kiểm tra hộp thư ${email.trim()}.` });
             }, "email"),
 
         /** Bước 2 → xác thực OTP. Nhận `code` để gọi ngay khi nhập đủ số (state `otp` chưa kịp cập nhật). */
@@ -113,7 +107,7 @@ export const useForgotPasswordViewModel = () => {
             try {
                 await requestOtp();
                 setOtp("");
-                setNotice("Đã gửi lại mã xác thực.");
+                toast.add({ type: "success", title: "Đã gửi lại mã xác thực", description: `Kiểm tra hộp thư ${email.trim()}.` });
             } catch (error) {
                 handleError(error, "otp");
             } finally {

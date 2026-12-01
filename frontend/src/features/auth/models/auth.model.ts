@@ -1,8 +1,9 @@
 import { AppError } from "@/core/errors";
+import type { UserRole } from "./permission.model";
+
+export type { UserRole } from "./permission.model";
 
 /* ---------- Thực thể ---------- */
-
-export type UserRole = "admin" | "staff";
 
 /** Người dùng đã đăng nhập (không bao giờ chứa mật khẩu). */
 export interface AuthUser {
@@ -41,6 +42,19 @@ export const REMEMBER_SESSION_DAYS = 30;
 export class InvalidCredentialsError extends AppError {
     constructor() {
         super("Email hoặc mật khẩu không đúng.");
+    }
+}
+
+export class AccountLockedError extends AppError {
+    constructor() {
+        super("Tài khoản đã bị khoá. Vui lòng liên hệ quản trị viên.");
+    }
+}
+
+/** Phiên không còn hợp lệ: tài khoản đã bị xoá hoặc khoá kể từ lần đăng nhập trước. */
+export class SessionInvalidError extends AppError {
+    constructor() {
+        super("Phiên đăng nhập không còn hợp lệ. Vui lòng đăng nhập lại.");
     }
 }
 
