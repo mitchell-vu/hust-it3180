@@ -2,7 +2,7 @@ import { Input } from "@/components/untitledui/base/input/input";
 import { Select } from "@/components/untitledui/base/select/select";
 import type { ResidenceDefinition, ResidenceField } from "../models/residence-fields";
 import type { ResidenceDraft, ResidenceKind, ResidenceSnapshot } from "../models/residence.model";
-import { ResidenceDateField } from "./residence-date-field";
+import { ResidenceDateRangeField } from "./residence-date-range-field";
 
 interface ResidenceFormProps<K extends ResidenceKind> {
     definition: ResidenceDefinition<K>;
@@ -19,6 +19,23 @@ const NO_SELECTION = "none";
 export const ResidenceForm = <K extends ResidenceKind>({ definition, draft, data, recordId, errors, busy, onChange }: ResidenceFormProps<K>) => (
     <div className="grid gap-4 sm:grid-cols-2">
         {definition.fields.map((field) => {
+            const range = definition.dateRange;
+            if (range && field.key === range.end) return null;
+            if (range && field.key === range.start) {
+                return (
+                    <ResidenceDateRangeField
+                        key={field.key}
+                        start={String(draft[range.start])}
+                        end={String(draft[range.end])}
+                        error={errors[range.start] ?? errors[range.end]}
+                        disabled={busy}
+                        onChange={(start, end) => {
+                            onChange(range.start, start);
+                            onChange(range.end, end);
+                        }}
+                    />
+                );
+            }
             const options = field.options?.(data, recordId);
             const value = String(draft[field.key]);
             const hint = errors[field.key];
@@ -37,19 +54,6 @@ export const ResidenceForm = <K extends ResidenceKind>({ definition, draft, data
                     >
                         {(item) => <Select.Item id={item.id}>{item.label}</Select.Item>}
                     </Select>
-                );
-            }
-
-            if (field.calendar) {
-                return (
-                    <ResidenceDateField
-                        key={field.key}
-                        label={field.label}
-                        value={value}
-                        error={hint}
-                        disabled={busy}
-                        onChange={(next) => onChange(field.key, next)}
-                    />
                 );
             }
 
