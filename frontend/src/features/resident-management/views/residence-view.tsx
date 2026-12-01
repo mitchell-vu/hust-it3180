@@ -22,6 +22,7 @@ import {
 import type { ResidenceKind } from "../models/residence.model";
 import { residenceRepository } from "../resident-management.container";
 import { useResidenceViewModel } from "../viewmodels/use-residence-view-model";
+import { HouseholdMembers } from "./household-members";
 import { ResidenceContext } from "./residence-context";
 import { ResidenceForm } from "./residence-form";
 
@@ -154,7 +155,7 @@ const ResidenceView = <K extends ResidenceKind>({ kind, definition }: { kind: K;
                             <Button color="secondary" onPress={vm.close} isDisabled={vm.busy}>
                                 Hủy
                             </Button>
-                            <Button type="submit" isLoading={vm.busy} showTextWhileLoading>
+                            <Button type="submit" isDisabled={!!vm.memberDraft} isLoading={vm.busy && !vm.memberDraft} showTextWhileLoading>
                                 Lưu
                             </Button>
                         </>
@@ -166,9 +167,21 @@ const ResidenceView = <K extends ResidenceKind>({ kind, definition }: { kind: K;
                         recordId={dialog.id}
                         data={vm.data}
                         errors={vm.errors}
-                        busy={vm.busy}
+                        busy={vm.busy || !!vm.memberDraft}
                         onChange={vm.changeField}
                     />
+                    {kind === "households" && dialog.id && (
+                        <HouseholdMembers
+                            householdId={dialog.id}
+                            data={vm.data}
+                            draft={vm.memberDraft}
+                            errors={vm.memberErrors}
+                            busy={vm.busy}
+                            onAdd={vm.startMember}
+                            onCancel={vm.cancelMember}
+                            onChange={vm.changeMember}
+                        />
+                    )}
                     {dialog.id && <ResidenceContext kind={kind} recordId={dialog.id} data={vm.data} />}
                 </AppModal>
             )}

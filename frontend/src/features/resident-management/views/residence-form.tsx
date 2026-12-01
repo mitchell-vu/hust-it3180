@@ -2,6 +2,7 @@ import { Input } from "@/components/untitledui/base/input/input";
 import { Select } from "@/components/untitledui/base/select/select";
 import type { ResidenceDefinition, ResidenceField } from "../models/residence-fields";
 import type { ResidenceDraft, ResidenceKind, ResidenceSnapshot } from "../models/residence.model";
+import { ResidenceDateField } from "./residence-date-field";
 
 interface ResidenceFormProps<K extends ResidenceKind> {
     definition: ResidenceDefinition<K>;
@@ -36,6 +37,19 @@ export const ResidenceForm = <K extends ResidenceKind>({ definition, draft, data
                     >
                         {(item) => <Select.Item id={item.id}>{item.label}</Select.Item>}
                     </Select>
+                );
+            }
+
+            if (field.calendar) {
+                return (
+                    <ResidenceDateField
+                        key={field.key}
+                        label={field.label}
+                        value={value}
+                        error={hint}
+                        disabled={busy}
+                        onChange={(next) => onChange(field.key, next)}
+                    />
                 );
             }
 

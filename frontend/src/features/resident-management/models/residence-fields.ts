@@ -10,6 +10,7 @@ export interface ResidenceField<K extends ResidenceKind> {
     label: string;
     required?: boolean;
     placeholder?: string;
+    calendar?: boolean;
     toInput?: (value: string) => string;
     fromInput?: (value: string) => string;
     inputMode?: "numeric" | "decimal";
@@ -143,18 +144,14 @@ export const stayDefinition: ResidenceDefinition<"stays"> = {
             key: "start",
             label: "Từ ngày",
             required: true,
-            placeholder: "dd/mm/yyyy",
-            toInput: toDateInput,
-            fromInput: fromDateInput,
+            calendar: true,
             display: (record) => toDateInput(record.start),
         },
         {
             key: "end",
             label: "Đến ngày",
             required: true,
-            placeholder: "dd/mm/yyyy",
-            toInput: toDateInput,
-            fromInput: fromDateInput,
+            calendar: true,
             display: (record) => toDateInput(record.end),
         },
         { key: "address", label: "Địa chỉ tạm trú / nơi đến", required: true },

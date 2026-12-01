@@ -1,5 +1,5 @@
 import { getRecordHistory } from "../models/residence-history";
-import { RESIDENT_STATUSES, type ResidenceKind, type ResidenceSnapshot } from "../models/residence.model";
+import { type ResidenceKind, type ResidenceSnapshot } from "../models/residence.model";
 
 interface ResidenceContextProps {
     kind: ResidenceKind;
@@ -12,8 +12,6 @@ const historyDate = new Intl.DateTimeFormat("vi-VN", { dateStyle: "short", timeS
 export const ResidenceContext = ({ kind, recordId, data }: ResidenceContextProps) => {
     const history = getRecordHistory(kind, recordId, data);
     const households = kind === "apartments" ? data.households.filter((item) => item.apartmentId === recordId) : undefined;
-    const members = kind === "households" ? data.residents.filter((item) => item.householdId === recordId) : undefined;
-    const household = kind === "households" ? data.households.find((item) => item.id === recordId) : undefined;
 
     return (
         <>
@@ -31,22 +29,6 @@ export const ResidenceContext = ({ kind, recordId, data }: ResidenceContextProps
                         </ul>
                     ) : (
                         <p className="mt-2 text-tertiary">Chưa có hộ khẩu liên kết.</p>
-                    )}
-                </section>
-            )}
-            {members && (
-                <section className="border-t border-secondary pt-4 text-sm">
-                    <h3 className="font-semibold text-primary">Thành viên trong hộ</h3>
-                    {members.length ? (
-                        <ul className="mt-2 space-y-2 text-secondary">
-                            {members.map((item) => (
-                                <li key={item.id}>
-                                    {item.name} · {item.id === household?.headId ? "Chủ hộ" : RESIDENT_STATUSES[item.status]}
-                                </li>
-                            ))}
-                        </ul>
-                    ) : (
-                        <p className="mt-2 text-tertiary">Chưa có thành viên.</p>
                     )}
                 </section>
             )}
