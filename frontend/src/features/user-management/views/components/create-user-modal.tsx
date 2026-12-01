@@ -1,7 +1,6 @@
 import { RefreshCw01, UserPlus01 } from "@untitledui/icons";
-import { AppModal } from "@/components/ui/app-modal";
+import { AppModal } from "@/components/ui/modals/app-modal";
 import { Button } from "@/components/untitledui/base/buttons/button";
-import { ButtonUtility } from "@/components/untitledui/base/buttons/button-utility";
 import { Input } from "@/components/untitledui/base/input/input";
 import type { UserAccount } from "../../models/user.model";
 import { useCreateUserViewModel } from "../../viewmodels/use-create-user-view-model";
@@ -26,7 +25,7 @@ export const CreateUserModal = ({ isOpen, onClose, onCreated }: CreateUserModalP
             size="md"
             icon={UserPlus01}
             title="Tạo tài khoản thành viên"
-            description="Thành viên đăng nhập bằng email và mật khẩu tạm dưới đây, sau đó tự đổi mật khẩu."
+            description="Thành viên đăng nhập bằng email và mật khẩu tạm dưới đây."
             footer={
                 <>
                     <Button color="secondary" size="md" onPress={onClose} isDisabled={vm.isSubmitting}>
@@ -81,7 +80,7 @@ export const CreateUserModal = ({ isOpen, onClose, onCreated }: CreateUserModalP
                     isInvalid={!!vm.fieldErrors.password}
                     hint={vm.fieldErrors.password ?? "Hãy gửi mật khẩu này cho thành viên."}
                 />
-                <ButtonUtility color="secondary" size="sm" icon={RefreshCw01} tooltip="Tạo mật khẩu khác" onPress={vm.regeneratePassword} className="mt-6.5" />
+                <Button color="secondary" iconLeading={<RefreshCw01 />} size="sm" onPress={vm.regeneratePassword} className="mt-6.5"></Button>
             </div>
 
             <RoleRadioGroup value={vm.values.role} onChange={vm.setRole} isDisabled={vm.isSubmitting} />

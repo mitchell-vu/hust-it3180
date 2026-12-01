@@ -1,6 +1,6 @@
 import { AlertCircle } from "@untitledui/icons";
-import { FormSection } from "@/components/ui/form-section";
-import { Skeleton } from "@/components/ui/skeleton";
+import { FormSection } from "@/components/ui/form/form-section";
+import { Skeleton } from "@/components/ui/skeleton/skeleton";
 import { StatusView } from "@/components/ui/status-view";
 import { Avatar } from "@/components/untitledui/base/avatar/avatar";
 import { Button } from "@/components/untitledui/base/buttons/button";

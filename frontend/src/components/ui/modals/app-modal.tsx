@@ -47,7 +47,7 @@ export const AppModal = ({ isOpen, onClose, title, description, icon, iconColor 
                             <FeaturedIcon icon={icon} color={iconColor} theme="modern" size="md" />
                         </div>
                         <div className="z-10 flex flex-col gap-0.5">
-                            <AriaHeading slot="title" className="pr-8 text-md font-semibold text-primary">
+                            <AriaHeading slot="title" className="pr-8 text-lg font-semibold text-primary">
                                 {title}
                             </AriaHeading>
                             {description && <p className="text-sm text-tertiary">{description}</p>}

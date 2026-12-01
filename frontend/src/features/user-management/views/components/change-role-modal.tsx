@@ -1,5 +1,5 @@
 import { ShieldTick } from "@untitledui/icons";
-import { AppModal } from "@/components/ui/app-modal";
+import { AppModal } from "@/components/ui/modals/app-modal";
 import { Button } from "@/components/untitledui/base/buttons/button";
 import type { UserAccount } from "../../models/user.model";
 import { useChangeRoleViewModel } from "../../viewmodels/use-change-role-view-model";

@@ -1,7 +1,7 @@
 import { AlertCircle, DotsVertical, Lock01, LockUnlocked01, Plus, SearchLg, ShieldTick, Trash01, Users01 } from "@untitledui/icons";
-import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { ConfirmDialog } from "@/components/ui/modals/confirm-dialog";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Skeleton } from "@/components/ui/skeleton/skeleton";
 import { EmptyState } from "@/components/untitledui/application/empty-state/empty-state";
 import { Table, TableCard } from "@/components/untitledui/application/table/table";
 import { Avatar } from "@/components/untitledui/base/avatar/avatar";

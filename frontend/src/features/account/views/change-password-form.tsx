@@ -1,4 +1,4 @@
-import { FormSection } from "@/components/ui/form-section";
+import { FormSection } from "@/components/ui/form/form-section";
 import { Button } from "@/components/untitledui/base/buttons/button";
 import { Input } from "@/components/untitledui/base/input/input";
 import { useChangePasswordViewModel } from "../viewmodels/use-change-password-view-model";
