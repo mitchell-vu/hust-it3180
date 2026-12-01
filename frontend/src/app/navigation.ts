@@ -1,6 +1,7 @@
 import type { FC } from "react";
 import { BarChartSquare02, Building07, CoinsHand, HomeLine, LayoutGrid01, Passport, ReceiptCheck, Users01, UsersPlus } from "@untitledui/icons";
 import type { Permission } from "@/features/auth";
+import { COLLECTIONS_PATH, FEES_PATH } from "@/features/billing";
 import { APARTMENTS_PATH, HOUSEHOLDS_PATH, RESIDENCY_PATH, RESIDENTS_PATH } from "@/features/resident-management";
 import { USER_MANAGEMENT_PATH } from "@/features/user-management";
 
@@ -70,14 +71,14 @@ export const NAV_GROUPS: AppNavGroup[] = [
         items: [
             {
                 label: "Khoản thu",
-                href: "/fees",
+                href: FEES_PATH,
                 icon: ReceiptCheck,
                 permission: "fees.manage",
                 description: "Phí dịch vụ, phí quản lý và các khoản đóng góp tự nguyện.",
             },
             {
                 label: "Thu phí",
-                href: "/collections",
+                href: COLLECTIONS_PATH,
                 icon: CoinsHand,
                 permission: "fees.manage",
                 description: "Ghi nhận các hộ gia đình nộp tiền theo từng đợt thu.",
@@ -107,7 +108,7 @@ export const NAV_GROUPS: AppNavGroup[] = [
 
 /** Các mục chưa làm (hiện trang "đang phát triển"). */
 export const PLACEHOLDER_ITEMS = NAV_GROUPS.flatMap((g) => g.items).filter(
-    (item) => !["/", USER_MANAGEMENT_PATH, APARTMENTS_PATH, HOUSEHOLDS_PATH, RESIDENTS_PATH, RESIDENCY_PATH].includes(item.href),
+    (item) => !["/", USER_MANAGEMENT_PATH, APARTMENTS_PATH, HOUSEHOLDS_PATH, RESIDENTS_PATH, RESIDENCY_PATH, FEES_PATH, COLLECTIONS_PATH].includes(item.href),
 );
 
 /** Lọc menu theo quyền, bỏ các nhóm không còn mục nào. */

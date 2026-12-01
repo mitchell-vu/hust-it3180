@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import { AccountSettingsView, CHANGE_PASSWORD_PATH, PROFILE_PATH } from "@/features/account";
 import { FORGOT_PASSWORD_PATH, ForgotPasswordView, GuestOnly, LOGIN_PATH, LoginView, RequireAuth, RequirePermission } from "@/features/auth";
+import { COLLECTIONS_PATH, CollectionsView, FEES_PATH, FeesView } from "@/features/billing";
 import {
     APARTMENTS_PATH,
     ApartmentsView,
@@ -42,6 +43,11 @@ const App = () => (
                     <Route path={HOUSEHOLDS_PATH} element={<HouseholdsView />} />
                     <Route path={RESIDENCY_PATH} element={<ResidencyView />} />
                     <Route path={RESIDENTS_PATH} element={<ResidentsView />} />
+                </Route>
+
+                <Route element={<RequirePermission permission="fees.manage" />}>
+                    <Route path={FEES_PATH} element={<FeesView />} />
+                    <Route path={COLLECTIONS_PATH} element={<CollectionsView />} />
                 </Route>
 
                 {/* Các chức năng V1 chưa làm, vẫn chặn theo quyền */}
