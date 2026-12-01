@@ -1,3 +1,9 @@
 {
-  "cSpell.words": ["Pressable", "untitledui"]
+  "cSpell.words": [
+    "Pressable",
+    "untitledui"
+  ],
+  "editor.defaultFormatter": "esbenp.prettier-vscode",
+  "editor.formatOnSave": true,
+  "prettier.configPath": "frontend/.prettierrc"
 }

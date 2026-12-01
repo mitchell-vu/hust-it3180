@@ -1,0 +1,10 @@
+{
+    "printWidth": 160,
+    "tabWidth": 4,
+    "plugins": ["@trivago/prettier-plugin-sort-imports", "prettier-plugin-tailwindcss"],
+    "importOrder": ["^react$", "^react-dom(/.*)?$", "<THIRD_PARTY_MODULES>", "^@/(.*)$", "^[./]"],
+    "importOrderSeparation": false,
+    "importOrderSortSpecifiers": true,
+    "tailwindStylesheet": "./src/styles/globals.css",
+    "tailwindFunctions": ["cx", "sortCx"]
+}
