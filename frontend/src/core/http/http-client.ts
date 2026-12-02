@@ -2,8 +2,8 @@ import { DEFAULT_ERROR_MESSAGE } from "@/core/errors";
 import { ApiError, NetworkError } from "./api-error";
 import { type TokenPair, tokenStore } from "./token-store";
 
-/** Mặc định đi qua proxy của Vite (`/api` → backend), không cần CORS khi dev. */
-export const API_BASE_URL = (import.meta.env.VITE_API_URL ?? "/api/v1").replace(/\/+$/, "");
+/** URL gốc của backend API, cấu hình bằng `VITE_API_URL` (xem `frontend/.env.example`). */
+export const API_BASE_URL = String(import.meta.env.VITE_API_URL || "http://localhost:3000/api/v1").replace(/\/+$/, "");
 
 type QueryValue = string | number | boolean | null | undefined;
 

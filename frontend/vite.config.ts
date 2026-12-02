@@ -6,8 +6,9 @@ import { defineConfig } from "vite";
 export default defineConfig({
     plugins: [react(), tailwindcss()],
     server: {
-        // Gọi API qua cùng origin khi dev: /api/* → backend NestJS (không cần CORS).
-        proxy: { "/api": process.env.VITE_API_PROXY_TARGET ?? "http://localhost:3000" },
+        // Cố định cổng: backend chỉ cho phép CORS từ origin này (CORS_ORIGINS trong backend/.env).
+        port: 5173,
+        strictPort: true,
     },
     resolve: {
         alias: {

@@ -84,8 +84,8 @@ Menu và route kiểm tra theo **quyền**, không theo vai trò.
 
 ## Gọi API backend
 
-Chạy backend (`backend/README.md`) rồi `npm run dev`: Vite proxy `/api` → `http://localhost:3000`, không cần CORS.
-Backend chạy chỗ khác thì đặt `VITE_API_PROXY_TARGET` (dev) hoặc `VITE_API_URL` (build), xem `.env.example`.
+Chạy backend (`backend/README.md`) rồi `npm run dev`. Frontend gọi thẳng `VITE_API_URL` (mặc định `http://localhost:3000/api/v1`, xem `.env.example`).
+Backend chỉ nhận request từ các origin trong `CORS_ORIGINS` của `backend/.env` (mặc định `http://localhost:5173`), nên Vite được cố định ở cổng 5173.
 
 | Feature                              | Nguồn dữ liệu                                                                     |
 | ------------------------------------ | --------------------------------------------------------------------------------- |

@@ -7,7 +7,7 @@
 | `backend/`  | NestJS 12, Prisma 7, PostgreSQL      | http://localhost:3000 |
 | `frontend/` | React 19, Vite, Tailwind, UntitledUI | http://localhost:5173 |
 
-Frontend gọi backend qua đường dẫn `/api` (Vite tự chuyển tiếp sang cổng 3000), nên **phải bật backend trước** thì mới đăng nhập được.
+Frontend gọi backend theo URL trong biến `VITE_API_URL` (mặc định `http://localhost:3000/api/v1`, không cần cấu hình gì), nên **phải bật backend trước** thì mới đăng nhập được.
 
 ## 1. Cài trước
 
@@ -97,6 +97,8 @@ npm run dev
 
 Mở http://localhost:5173 và đăng nhập bằng một tài khoản ở mục 3.
 
+Backend chạy ở địa chỉ khác `http://localhost:3000` thì tạo file `frontend/.env` (copy từ `frontend/.env.example`) và sửa đúng một dòng `VITE_API_URL`, rồi chạy lại `npm run dev`.
+
 ## 3. Tài khoản mẫu
 
 | Email               | Mật khẩu    | Vai trò        | Được làm                                      |
@@ -141,7 +143,8 @@ Sửa `DATABASE_URL` trong `backend/.env` cho khớp (user, mật khẩu, cổng
 | Backend báo `Biến môi trường không hợp lệ ... JWT_SECRET`          | Chưa điền `JWT_SECRET`, hoặc khoá ngắn hơn 32 ký tự. Làm lại bước 2b.                                                                                  |
 | Backend báo `DatabaseNotReachable` / `Can't reach database server` | Database chưa chạy: mở Docker Desktop rồi chạy `npm run db:up`.                                                                                        |
 | `db:up` báo cổng 5432 đã bị chiếm                                  | Máy đang có PostgreSQL khác chạy. Tắt nó đi, hoặc đổi `POSTGRES_PORT=5433` **và** cổng trong `DATABASE_URL` thành `5433`.                              |
-| Frontend báo "Không kết nối được máy chủ"                          | Backend chưa chạy hoặc đang chạy cổng khác 3000.                                                                                                       |
+| Frontend báo "Không kết nối được máy chủ"                          | Backend chưa chạy, hoặc `VITE_API_URL` trỏ sai địa chỉ.                                                                                                |
+| `npm run dev` báo cổng 5173 đã bị chiếm                            | Đang có một Vite khác chạy, tắt nó đi. Frontend phải chạy đúng cổng 5173 vì backend chỉ cho phép (CORS) origin `http://localhost:5173`.                |
 | Đăng nhập báo "Bạn thao tác quá nhanh"                             | Giới hạn 10 lần đăng nhập mỗi phút. Đợi 1 phút.                                                                                                        |
 | Muốn xoá sạch dữ liệu làm lại từ đầu                               | Trong `backend/`: `npx prisma migrate reset` (**xoá toàn bộ dữ liệu**), rồi `npm run db:seed`.                                                         |
 | Màn hộ khẩu / nhân khẩu / thu phí hiện dữ liệu cũ, lệch với căn hộ | Mấy phần này vẫn là dữ liệu giả lưu trong trình duyệt. Mở DevTools → Application → Local Storage, xoá các key `bluemoon.mock-db.*`, rồi tải lại trang. |
