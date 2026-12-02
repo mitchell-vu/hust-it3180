@@ -24,6 +24,8 @@ const row = {
   updatedAt: new Date('2026-01-01T00:00:00Z'),
 };
 
+const actorId = '00000000-0000-4000-8000-000000000002';
+
 describe('ApartmentsService', () => {
   const repo = {
     create: vi.fn(),
@@ -51,7 +53,7 @@ describe('ApartmentsService', () => {
       floor: 1,
       area: 72.5,
     });
-    await expect(service.create(input)).rejects.toMatchObject({
+    await expect(service.create(input, actorId)).rejects.toMatchObject({
       code: ErrorCode.APARTMENT_CODE_TAKEN,
       status: 409,
     });
@@ -60,10 +62,12 @@ describe('ApartmentsService', () => {
   it('maps a missing apartment to 404 on update and delete', async () => {
     repo.update.mockRejectedValue(prismaError('P2025'));
     repo.delete.mockRejectedValue(prismaError('P2025'));
-    await expect(service.update(row.id, { floor: 2 })).rejects.toMatchObject({
+    await expect(
+      service.update(row.id, { floor: 2 }, actorId),
+    ).rejects.toMatchObject({
       code: ErrorCode.APARTMENT_NOT_FOUND,
     });
-    await expect(service.remove(row.id)).rejects.toMatchObject({
+    await expect(service.remove(row.id, actorId)).rejects.toMatchObject({
       code: ErrorCode.APARTMENT_NOT_FOUND,
     });
   });
@@ -134,22 +138,18 @@ describe('owner rule', () => {
   });
 
   it('checks the merged state on update', async () => {
-    repo.findById.mockResolvedValue(row); // vacant, no owner
+    repo.update.mockImplementation(async (_id, input, _actorId, validate) => {
+      validate(row);
+      return { ...row, ...input };
+    });
     await expect(
-      service.update(row.id, { status: 'rented' }),
+      service.update(row.id, { status: 'rented' }, actorId),
     ).rejects.toMatchObject({
       code: ErrorCode.VALIDATION_FAILED,
       errors: { ownerName: expect.any(String) },
     });
-    expect(repo.update).not.toHaveBeenCalled();
-
-    repo.update.mockResolvedValue({
-      ...row,
-      status: 'rented',
-      ownerName: 'Ngô B',
-    });
     await expect(
-      service.update(row.id, { status: 'rented', ownerName: 'Ngô B' }),
+      service.update(row.id, { status: 'rented', ownerName: 'Ngô B' }, actorId),
     ).resolves.toMatchObject({ status: 'rented' });
   });
 });

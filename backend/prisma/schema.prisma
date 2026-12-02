@@ -120,3 +120,26 @@ model Apartment {
   @@index([status])
   @@map("apartments")
 }
+
+enum ResidenceKind {
+  apartments
+  households
+  residents
+  stays
+
+  @@map("residence_kind")
+}
+
+model ResidenceChange {
+  id       String        @id @default(uuid()) @db.Uuid
+  kind     ResidenceKind
+  recordId String        @map("record_id") @db.Uuid
+  before   Json?
+  after    Json?
+  actorId  String        @map("actor_id") @db.Uuid
+  at       DateTime      @default(now()) @db.Timestamptz(3)
+
+  @@index([at, id])
+  @@index([kind, recordId, at])
+  @@map("residence_changes")
+}

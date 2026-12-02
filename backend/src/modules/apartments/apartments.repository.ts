@@ -10,6 +10,8 @@ import {
   toSkipTake,
 } from '../../common/pagination/pagination.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { recordResidenceChange } from '../residence-changes/residence-changes.repository.js';
+import { toApartmentResponse } from './apartments.mapper.js';
 import type { APARTMENT_SORT_FIELDS } from './apartments.schemas.js';
 
 export interface ApartmentListFilter {
@@ -75,18 +77,51 @@ export class ApartmentsRepository {
     return this.prisma.apartment.findUnique({ where: { id } });
   }
 
-  /** @throws Prisma P2002 khi trùng mã căn. */
-  create(data: ApartmentData): Promise<Apartment> {
-    return this.prisma.apartment.create({ data });
+  create(data: ApartmentData, actorId: string): Promise<Apartment> {
+    return this.prisma.$transaction(async (tx) => {
+      const created = await tx.apartment.create({ data });
+      await recordResidenceChange(tx, {
+        kind: 'apartments',
+        recordId: created.id,
+        actorId,
+        after: toApartmentResponse(created),
+      });
+      return created;
+    });
   }
 
-  /** @throws Prisma P2025 khi không tồn tại, P2002 khi trùng mã căn. */
-  update(id: string, data: Partial<ApartmentData>): Promise<Apartment> {
-    return this.prisma.apartment.update({ where: { id }, data });
+  update(
+    id: string,
+    data: Partial<ApartmentData>,
+    actorId: string,
+    validate: (current: Apartment | null) => void,
+  ): Promise<Apartment> {
+    return this.prisma.$transaction(async (tx) => {
+      // Khoá dòng trước khi đọc để hai lần sửa liên tiếp ghi đúng giá trị trước/sau.
+      await tx.$queryRaw`SELECT id FROM apartments WHERE id = ${id}::uuid FOR UPDATE`;
+      const current = await tx.apartment.findUnique({ where: { id } });
+      validate(current);
+      const updated = await tx.apartment.update({ where: { id }, data });
+      await recordResidenceChange(tx, {
+        kind: 'apartments',
+        recordId: id,
+        actorId,
+        before: current ? toApartmentResponse(current) : undefined,
+        after: toApartmentResponse(updated),
+      });
+      return updated;
+    });
   }
 
-  /** @throws Prisma P2025 khi không tồn tại. */
-  async delete(id: string): Promise<void> {
-    await this.prisma.apartment.delete({ where: { id } });
+  async delete(id: string, actorId: string): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      const deleted = await tx.apartment.delete({ where: { id } });
+      await recordResidenceChange(tx, {
+        kind: 'apartments',
+        recordId: id,
+        actorId,
+        before: toApartmentResponse(deleted),
+      });
+    });
   }
 }

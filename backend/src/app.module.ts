@@ -10,6 +10,7 @@ import { type Env, validateEnv } from './config/env.schema.js';
 import { AccountModule } from './modules/account/account.module.js';
 import { ApartmentsModule } from './modules/apartments/apartments.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
+import { ResidenceChangesModule } from './modules/residence-changes/residence-changes.module.js';
 import { UsersModule } from './modules/users/users.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 
@@ -41,6 +42,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
     UsersModule,
     AccountModule,
     ApartmentsModule,
+    ResidenceChangesModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },

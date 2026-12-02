@@ -63,52 +63,53 @@ export class ApartmentsService {
     return toApartmentResponse(apartment);
   }
 
-  async create(input: CreateApartment): Promise<ApartmentResponse> {
+  async create(
+    input: CreateApartment,
+    actorId: string,
+  ): Promise<ApartmentResponse> {
     const apartment = await this.apartments
-      .create({
-        code: input.code,
-        floor: input.floor,
-        area: input.area,
-        ownerName: input.ownerName ?? null,
-        ownerPhone: input.ownerPhone ?? null,
-        status: input.status,
+      .create(
+        {
+          code: input.code,
+          floor: input.floor,
+          area: input.area,
+          ownerName: input.ownerName ?? null,
+          ownerPhone: input.ownerPhone ?? null,
+          status: input.status,
+        },
+        actorId,
+      )
+      .catch(mapWriteError);
+    return toApartmentResponse(apartment);
+  }
+
+  async update(
+    id: string,
+    input: UpdateApartment,
+    actorId: string,
+  ): Promise<ApartmentResponse> {
+    const apartment = await this.apartments
+      .update(id, input, actorId, (current) => {
+        if (!current) throw apartmentNotFound();
+        const next = {
+          status: input.status ?? current.status,
+          ownerName:
+            input.ownerName === undefined ? current.ownerName : input.ownerName,
+        };
+        if (needsOwner(next)) {
+          throw new AppException(
+            ErrorCode.VALIDATION_FAILED,
+            'Dữ liệu không hợp lệ.',
+            HttpStatus.BAD_REQUEST,
+            { ownerName: OWNER_REQUIRED_MESSAGE },
+          );
+        }
       })
       .catch(mapWriteError);
     return toApartmentResponse(apartment);
   }
 
-  async update(id: string, input: UpdateApartment): Promise<ApartmentResponse> {
-    // Quy tắc "căn đang sử dụng phải có chủ" xét trên trạng thái sau khi sửa (body chỉ có một phần).
-    if (input.status !== undefined || input.ownerName !== undefined) {
-      const current = await this.apartments.findById(id);
-      if (!current) throw apartmentNotFound();
-      const next = {
-        status: input.status ?? current.status,
-        ownerName:
-          input.ownerName === undefined ? current.ownerName : input.ownerName,
-      };
-      if (needsOwner(next)) {
-        throw new AppException(
-          ErrorCode.VALIDATION_FAILED,
-          'Dữ liệu không hợp lệ.',
-          HttpStatus.BAD_REQUEST,
-          {
-            ownerName: OWNER_REQUIRED_MESSAGE,
-          },
-        );
-      }
-    }
-    const apartment = await this.apartments
-      .update(id, input)
-      .catch(mapWriteError);
-    return toApartmentResponse(apartment);
-  }
-
-  /**
-   * Xoá hẳn căn hộ. Khi có module hộ khẩu / khoản thu, khoá ngoại sẽ chặn xoá căn còn được tham chiếu
-   * (map lỗi P2003 sang 409 tại đây).
-   */
-  async remove(id: string): Promise<void> {
-    await this.apartments.delete(id).catch(mapWriteError);
+  async remove(id: string, actorId: string): Promise<void> {
+    await this.apartments.delete(id, actorId).catch(mapWriteError);
   }
 }

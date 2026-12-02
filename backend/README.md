@@ -110,6 +110,7 @@ Mỗi feature module có cùng khuôn:
 | POST   | `/apartments`                   | `residents.manage`                    |
 | PATCH  | `/apartments/:id`               | `residents.manage`                    |
 | DELETE | `/apartments/:id`               | `residents.manage`                    |
+| GET    | `/residence-changes`            | `residents.manage`                    |
 
 ### Lỗi
 
