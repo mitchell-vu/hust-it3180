@@ -5,17 +5,19 @@ MVVM + Repository, chia theo **feature**. Mỗi feature (auth, hộ khẩu, kho�
 ```
 src/
 ├─ core/                     # Dùng chung mọi feature: lỗi (AppError, ValidationError), hàm validate, toast, xuất CSV
+│  ├─ http/                  # Gọi API backend bằng axios: apiClient/httpClient (token + tự refresh), tokenStore, ApiError
+│  └─ query/                 # QueryClient của TanStack Query (cache dữ liệu server)
 ├─ components/untitledui/    # UI kit UntitledUI — KHÔNG sửa trực tiếp, xem UNTITLEDUI_CHANGES.md
 ├─ components/ui/            # Component của app ghép từ UntitledUI (PageHeader, AppModal, ConfirmDialog, Toaster, Skeleton…)
 ├─ utils/                    # Hàm tiện ích (cx, định dạng ngày, chữ viết tắt cho avatar)
-├─ mocks/                    # "Database" giả lập backend (localStorage); xoá khi có API thật
 ├─ app/                      # Routes, layout, sidebar, menu theo quyền (navigation.ts)
 └─ features/<feature>/
    ├─ models/                # Kiểu dữ liệu, hằng số, lỗi nghiệp vụ, hàm validate (thuần, không React)
-   ├─ repositories/          # Truy cập dữ liệu: interface + bản Mock / Api
-   ├─ viewmodels/            # React hooks: state màn hình + hành động, validate rồi gọi repository
+   ├─ repositories/          # Truy cập dữ liệu: interface + bản Api (gọi backend)
+   ├─ viewmodels/            # React hooks: state màn hình + hành động; đọc/ghi qua useQuery / useMutation gọi repository
    ├─ views/                 # Component hiển thị, chỉ đọc state và gọi hàm của viewmodel
-   ├─ <feature>.container.ts # Chọn implementation cho repository (Mock | Api)
+   ├─ <feature>.container.ts # Chọn implementation cho repository
+   ├─ <feature>.queries.ts   # Khoá cache TanStack Query của feature
    ├─ <feature>.routes.ts    # Đường dẫn + router state
    └─ index.ts               # Public API — nơi khác chỉ import từ đây
 ```
@@ -23,7 +25,7 @@ src/
 ## Luồng phụ thuộc (một chiều)
 
 ```
-View → ViewModel → Repository → (Mock | API backend)
+View → ViewModel → Repository → API backend
           ↓            ↓
               Model
 ```
@@ -32,7 +34,7 @@ View → ViewModel → Repository → (Mock | API backend)
 | -------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------ |
 | **View**       | Render, bắt sự kiện, gọi `vm.xxx()`                                                     | Gọi repository, chứa `useState` nghiệp vụ        |
 | **ViewModel**  | Giữ state form, loading, lỗi; điều hướng; gọi hàm validate của model rồi gọi repository | Chứa JSX, tự viết quy tắc validate (đặt ở model) |
-| **Repository** | Đọc/ghi dữ liệu (API, localStorage, mock)                                               | Validate form, biết về React                     |
+| **Repository** | Đọc/ghi dữ liệu (API backend)                                                           | Validate form, biết về React                     |
 | **Model**      | Kiểu, hằng số, lớp lỗi, hàm validate thuần (`assertValid*` ném `ValidationError`)       | Phụ thuộc lớp nào khác (trừ `core/`)             |
 
 > Không có lớp Service ở frontend: nghiệp vụ thật (tính phí, lập danh sách thu, thống kê…) nằm ở backend NestJS.
@@ -81,31 +83,56 @@ Menu và route kiểm tra theo **quyền**, không theo vai trò.
 - Chặn route: bọc bằng `<RequirePermission permission="..." />` (không đủ quyền → trang 403).
 - Trong component: `const { can } = useAuthSession(); can("fees.manage")`.
 
-## Chuyển từ mock sang backend
+## Gọi API backend
 
-1. Viết `Api<Tên>Repository implements <Tên>Repository` gọi API NestJS (endpoint dự kiến ghi trong comment của từng interface).
-2. Đổi một dòng trong `<feature>.container.ts`.
-3. Xoá thư mục `src/mocks/`.
+Chạy backend (`backend/README.md`) rồi `npm run dev`. Frontend gọi thẳng `VITE_API_URL` (mặc định `http://localhost:3000/api/v1`, xem `.env.example`).
+Backend chỉ nhận request từ các origin trong `CORS_ORIGINS` của `backend/.env` (mặc định `http://localhost:5173`), nên Vite được cố định ở cổng 5173.
 
-ViewModel và View không phải sửa.
+| Feature                              | Nguồn dữ liệu                                                              |
+| ------------------------------------ | -------------------------------------------------------------------------- |
+| `auth`, `account`, `user-management` | API thật                                                                   |
+| `resident-management`                | API thật: căn hộ, hộ khẩu, nhân khẩu, tạm trú / tạm vắng, lịch sử thay đổi |
+| `billing`                            | API thật: khoản thu, thu phí, thống kê (backend tính sẵn số liệu)          |
 
-## Tài khoản mẫu (mock)
+- Repository gọi `httpClient` (`core/http/http-client.ts`, bọc instance axios `apiClient`); ViewModel và View không biết có API.
+- Interceptor của axios gắn access token, gặp 401 thì refresh **một lần** (gộp request đồng thời, khoá giữa các tab vì refresh token chỉ dùng được một lần) rồi gọi lại. Refresh thất bại → `onSessionExpired` → `AuthSession` đưa về trang đăng nhập. Mọi lỗi ra khỏi axios đều đã là `ApiError` / `NetworkError`.
+- Token lưu ở `tokenStore`: "Ghi nhớ 30 ngày" → localStorage, không → sessionStorage. Hạn thật của phiên do backend quyết định.
+- Lỗi backend có dạng `{ code, message, errors? }`. Repository dùng `translateApiError()` đổi `code` sang lỗi của feature (`INVALID_CREDENTIALS` → `InvalidCredentialsError`…) và `errors` sang `ValidationError` (lỗi dưới từng ô nhập), nên ViewModel giữ nguyên `instanceof` như cũ.
+- Model của màn dân cư giữ mọi trường dạng chuỗi (form dùng chung); `ApiResidenceRepository` đổi sang số / null / tên trường của API (`owner` ↔ `ownerName`, `start` ↔ `startDate`…).
+- Lịch sử thay đổi của một hồ sơ tải riêng khi mở hồ sơ (`GET /residence-changes`), không tải cùng danh sách.
+- Quên mật khẩu: backend không cho biết email có tồn tại không, nên màn hình luôn sang bước nhập OTP.
 
-| Email               | Mật khẩu    | Vai trò        | Trạng thái |
-| ------------------- | ----------- | -------------- | ---------- |
-| admin@bluemoon.vn   | Admin@123   | Quản trị viên  | Hoạt động  |
-| quanly@bluemoon.vn  | Manager@123 | Quản lý dân cư | Hoạt động  |
-| ketoan@bluemoon.vn  | Ketoan@123  | Kế toán        | Hoạt động  |
-| levancu@bluemoon.vn | Levancu@123 | Kế toán        | Đã khoá    |
+Thêm feature mới: interface `<Tên>Repository` + `Api<Tên>Repository`, chọn trong `<feature>.container.ts`, khoá cache trong `<feature>.queries.ts`.
 
-- OTP quên mật khẩu: `123456`.
-- Dữ liệu lưu ở localStorage key `bluemoon.mock-db.accounts`. Xoá key này để về dữ liệu mẫu ban đầu.
+## TanStack Query
 
-## Dữ liệu mock V1
+Dữ liệu từ server được cache bằng TanStack Query (`core/query/query-client.ts`, provider ở `src/main.tsx`). ViewModel không tự giữ `useState` cho dữ liệu server nữa:
 
-- Dân cư lưu tại `bluemoon.mock-db.residence`, tự nạp căn hộ, hộ khẩu, nhân khẩu và đăng ký cư trú mẫu khi chưa có dữ liệu.
-- Thu phí lưu tại `bluemoon.mock-db.billing.v2`. Dữ liệu ban đầu gồm phí dịch vụ, phí quản lý, đóng góp tự nguyện và một số lượt thanh toán mẫu (có một giao dịch đã huỷ).
+```ts
+const queryClient = useQueryClient();
+const recordsQuery = useQuery({ queryKey: residenceKeys.records(), queryFn: () => repository.list() });
+const saveMutation = useMutation({
+    mutationFn: (input) => repository.save(input),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: residenceKeys.all }), // tải lại sau khi ghi
+});
+```
+
+- Khoá cache đặt trong `<feature>.queries.ts` (`residenceKeys`, `userKeys`, `accountKeys`). Ghi xong thì `invalidateQueries` khoá gốc của feature.
+- `queryFn` / `mutationFn` luôn gọi **repository**, không gọi axios trực tiếp.
+- Mặc định: dữ liệu coi là mới trong 30 giây, không tự tải lại khi quay lại tab, lỗi từ backend không thử lại (mất mạng thì thử 2 lần).
+- Đăng nhập / đăng xuất / hết phiên → `queryClient.clear()`, người sau không thấy dữ liệu đã cache của người trước.
+- Khi `npm run dev` có nút React Query Devtools ở góc dưới bên trái để xem cache.
+- Bảng React Aria nhớ dòng theo object của dòng: ô nào đọc thêm dữ liệu ngoài dòng (vd tên chủ hộ từ danh sách nhân khẩu) thì truyền `dependencies={[data]}` cho `Table.Body`.
+
+## Tài khoản mẫu
+
+Tạo bằng `npm run db:seed` ở backend: `admin@bluemoon.vn` / `Admin@123`, `quanly@bluemoon.vn` / `Manager@123`, `ketoan@bluemoon.vn` / `Ketoan@123`, `levancu@bluemoon.vn` (đã khoá). OTP quên mật khẩu in ra log của backend.
+
+## Thu phí và thống kê
+
+- Mọi số liệu thu phí do backend tính (`GET /fees`, `/fees/:id`, `/reports/*`), frontend chỉ hiển thị và xuất CSV. Màn thống kê không gọi `/fees` nên vai trò quản lý (chỉ có `reports.view`) vẫn xem được.
 - Khi lập đợt, **mỗi căn hộ** được ghi một dòng phải thu (kể cả căn chưa có hộ khẩu, vì chủ sở hữu vẫn phải đóng phí theo m²). Đơn giá tính theo m² và làm tròn đến đồng. Đóng góp tự nguyện có mức gợi ý và cho phép nộp theo số tiền thực tế.
 - Diện tích, mã hộ khẩu và chủ sở hữu được chụp tại lúc lập đợt. Căn hộ thêm sau đó được đưa vào đợt bằng thao tác "Bổ sung căn hộ mới".
 - Mỗi đợt có hạn nộp (đóng góp: ngày kết thúc đợt). Căn chưa nộp đủ sau hạn được đánh dấu "Quá hạn".
 - Thanh toán ghi người nộp và ghi chú. Giao dịch nhập nhầm được **huỷ kèm lý do** (không xoá) và không còn tính vào số đã thu.
+- Dữ liệu mẫu (6 đợt thu, vài giao dịch, một giao dịch đã huỷ) nạp bằng `npm run db:seed` ở backend.

@@ -1,5 +1,4 @@
-import { residenceRepository } from "@/features/resident-management";
+import { ApiBillingRepository } from "./repositories/api-billing.repository";
 import type { BillingRepository } from "./repositories/billing.repository";
-import { MockBillingRepository } from "./repositories/mock-billing.repository";
 
-export const billingRepository: BillingRepository = new MockBillingRepository(() => residenceRepository.list());
+export const billingRepository: BillingRepository = new ApiBillingRepository();

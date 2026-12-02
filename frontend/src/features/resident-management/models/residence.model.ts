@@ -78,8 +78,7 @@ export interface ResidenceHistoryEntry {
     change: ResidenceChange;
 }
 
-export interface ResidenceSnapshot extends ResidenceRecords {
-    history: ResidenceHistoryEntry[];
-}
+/** Toàn bộ hồ sơ dân cư màn hình đang dùng (tra mã căn, tên chủ hộ, danh sách chọn…). Lịch sử tải riêng theo từng hồ sơ. */
+export type ResidenceSnapshot = ResidenceRecords;
 
-export const EMPTY_RESIDENCE: ResidenceSnapshot = { apartments: [], households: [], residents: [], stays: [], history: [] };
+export const EMPTY_RESIDENCE: ResidenceSnapshot = { apartments: [], households: [], residents: [], stays: [] };

@@ -38,9 +38,9 @@ export const useChangePasswordViewModel = () => {
             setIsSubmitting(true);
             try {
                 assertValidPasswordChange(values);
-                await accountRepository.changePassword(user!.id, values.currentPassword, values.newPassword);
+                await accountRepository.changePassword(values.currentPassword, values.newPassword);
                 setValues(EMPTY);
-                toast.add({ type: "success", title: "Đã đổi mật khẩu", description: "Lần đăng nhập sau hãy dùng mật khẩu mới." });
+                toast.add({ type: "success", title: "Đã đổi mật khẩu", description: "Các thiết bị khác đã được đăng xuất." });
             } catch (error) {
                 if (error instanceof ValidationError) setFieldErrors(error.fieldErrors);
                 else if (error instanceof WrongCurrentPasswordError) setFieldErrors({ currentPassword: error.message });

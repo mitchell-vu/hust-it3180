@@ -1,7 +1,5 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
-// Get a free hosted Postgres database in seconds: `npx create-db`
+// BlueMoon — schema v1.0: tài khoản BQT, xác thực, căn hộ.
+// Quy ước: model PascalCase số ít, bảng/cột snake_case (bảng số nhiều) qua @@map/@map.
 
 generator client {
   provider = "prisma-client"
@@ -10,4 +8,318 @@ generator client {
 
 datasource db {
   provider = "postgresql"
+}
+
+/**
+ * ---------- Tài khoản & xác thực ----------
+ */
+
+enum UserRole {
+  admin
+  manager
+  accountant
+
+  @@map("user_role")
+}
+
+enum UserStatus {
+  active
+  locked
+
+  @@map("user_status")
+}
+
+model User {
+  id           String     @id @default(uuid()) @db.Uuid
+  name         String     @db.VarChar(100)
+  email        String     @unique @db.VarChar(254)
+  phone        String?    @db.VarChar(20)
+  passwordHash String     @map("password_hash")
+  role         UserRole
+  status       UserStatus @default(active)
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  refreshTokens         RefreshToken[]
+  passwordResetRequests PasswordResetRequest[]
+
+  @@index([role, status])
+  @@map("users")
+}
+
+/// Refresh token của TokenService (@nestjs/authentication). `id` là SHA-256 của token, không lưu token gốc.
+model RefreshToken {
+  id              String    @id
+  familyId        String    @map("family_id")
+  userId          String    @map("user_id") @db.Uuid
+  createdAt       DateTime  @map("created_at") @db.Timestamptz(3)
+  expiresAt       DateTime  @map("expires_at") @db.Timestamptz(3)
+  familyExpiresAt DateTime  @map("family_expires_at") @db.Timestamptz(3)
+  usedAt          DateTime? @map("used_at") @db.Timestamptz(3)
+  claims          Json?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([familyId])
+  @@index([userId])
+  @@index([familyExpiresAt])
+  @@map("refresh_tokens")
+}
+
+/// Family bị thu hồi (đăng xuất, phát hiện token bị dùng lại, đặt lại mật khẩu…).
+/// Bảng riêng để thu hồi cả những token của family được lưu *sau* thời điểm thu hồi.
+model RevokedRefreshTokenFamily {
+  familyId  String   @id @map("family_id")
+  revokedAt DateTime @default(now()) @map("revoked_at") @db.Timestamptz(3)
+  /// Hết hạn của family; quá mốc này bản ghi được dọn đi.
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+
+  @@index([expiresAt])
+  @@map("revoked_refresh_token_families")
+}
+
+/// Một lượt quên mật khẩu: OTP gửi qua email → reset token dùng một lần.
+model PasswordResetRequest {
+  id                  String    @id @default(uuid()) @db.Uuid
+  userId              String    @map("user_id") @db.Uuid
+  otpHash             String    @map("otp_hash")
+  attempts            Int       @default(0)
+  expiresAt           DateTime  @map("expires_at") @db.Timestamptz(3)
+  resetTokenHash      String?   @unique @map("reset_token_hash")
+  resetTokenExpiresAt DateTime? @map("reset_token_expires_at") @db.Timestamptz(3)
+  usedAt              DateTime? @map("used_at") @db.Timestamptz(3)
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("password_reset_requests")
+}
+
+/**
+ * ---------- Căn hộ ----------
+ */
+
+enum ApartmentStatus {
+  occupied
+  rented
+  vacant
+
+  @@map("apartment_status")
+}
+
+model Apartment {
+  id         String          @id @default(uuid()) @db.Uuid
+  code       String          @unique @db.VarChar(20)
+  floor      Int
+  /// m², dùng để tính phí theo diện tích nên dùng Decimal, không dùng float.
+  area       Decimal         @db.Decimal(8, 2)
+  ownerName  String?         @map("owner_name") @db.VarChar(100)
+  ownerPhone String?         @map("owner_phone") @db.VarChar(20)
+  status     ApartmentStatus @default(vacant)
+  createdAt  DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  households Household[]
+  feeCharges FeeCharge[]
+
+  @@index([floor])
+  @@index([status])
+  @@map("apartments")
+}
+
+/**
+ * ---------- Hộ khẩu, nhân khẩu, tạm trú / tạm vắng ----------
+ */
+
+model Household {
+  id          String   @id @default(uuid()) @db.Uuid
+  code        String   @unique @db.VarChar(20)
+  /// Không xoá được căn hộ còn hộ khẩu (Restrict).
+  apartmentId String   @map("apartment_id") @db.Uuid
+  /// Chủ hộ: phải là nhân khẩu đang cư trú của chính hộ này (kiểm tra ở service).
+  headId      String?  @unique @map("head_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  apartment Apartment  @relation(fields: [apartmentId], references: [id], onDelete: Restrict)
+  head      Resident?  @relation("HouseholdHead", fields: [headId], references: [id], onDelete: Restrict)
+  members   Resident[] @relation("HouseholdMembers")
+
+  @@index([apartmentId])
+  @@map("households")
+}
+
+enum Gender {
+  male
+  female
+
+  @@map("gender")
+}
+
+enum ResidentStatus {
+  active
+  moved
+  deceased
+
+  @@map("resident_status")
+}
+
+model Resident {
+  id           String         @id @default(uuid()) @db.Uuid
+  name         String         @db.VarChar(100)
+  birthDate    DateTime       @map("birth_date") @db.Date
+  gender       Gender
+  /// Số CCCD (12 số) hoặc CMND (9 số).
+  identity     String?        @unique @db.VarChar(12)
+  phone        String?        @db.VarChar(20)
+  email        String?        @db.VarChar(254)
+  /// Không xoá được hộ khẩu còn nhân khẩu (Restrict), kể cả người đã chuyển đi / đã mất.
+  householdId  String         @map("household_id") @db.Uuid
+  relationship String?        @db.VarChar(50)
+  status       ResidentStatus @default(active)
+  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  household Household  @relation("HouseholdMembers", fields: [householdId], references: [id], onDelete: Restrict)
+  headOf    Household? @relation("HouseholdHead")
+  stays     Stay[]
+
+  @@index([householdId, status])
+  @@map("residents")
+}
+
+enum StayType {
+  temporary
+  absence
+
+  @@map("stay_type")
+}
+
+/// Đăng ký tạm trú / tạm vắng. Tạm trú có thể là người ngoài (không có residentId, dùng guest*).
+model Stay {
+  id            String   @id @default(uuid()) @db.Uuid
+  type          StayType
+  residentId    String?  @map("resident_id") @db.Uuid
+  guestName     String?  @map("guest_name") @db.VarChar(100)
+  guestIdentity String?  @map("guest_identity") @db.VarChar(12)
+  startDate     DateTime @map("start_date") @db.Date
+  endDate       DateTime @map("end_date") @db.Date
+  address       String   @db.VarChar(255)
+  reason        String?  @db.VarChar(255)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  /// Không xoá được nhân khẩu còn đăng ký cư trú (Restrict).
+  resident Resident? @relation(fields: [residentId], references: [id], onDelete: Restrict)
+
+  @@index([residentId, startDate, endDate])
+  @@map("stays")
+}
+
+/**
+ * ---------- Lịch sử thay đổi hồ sơ dân cư ----------
+ */
+
+enum ResidenceKind {
+  apartments
+  households
+  residents
+  stays
+
+  @@map("residence_kind")
+}
+
+/// Mỗi lần thêm / sửa / xoá một hồ sơ dân cư: ảnh chụp trước và sau (dạng response của API),
+/// ghi trong cùng transaction với thao tác.
+model ResidenceChange {
+  id       String        @id @default(uuid()) @db.Uuid
+  kind     ResidenceKind
+  recordId String        @map("record_id") @db.Uuid
+  before   Json?
+  after    Json?
+  actorId  String        @map("actor_id") @db.Uuid
+  at       DateTime      @default(now()) @db.Timestamptz(3)
+
+  @@index([at, id])
+  @@index([kind, recordId, at])
+  @@map("residence_changes")
+}
+
+/**
+ * ---------- Thu phí ----------
+ */
+
+enum FeeType {
+  service
+  management
+  contribution
+
+  @@map("fee_type")
+}
+
+/// Một đợt thu (khoản thu trong một kỳ). Phí bắt buộc tính theo m²; đóng góp tự nguyện chỉ có mức gợi ý.
+model Fee {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String   @db.VarChar(120)
+  type        FeeType
+  /// Kỳ thu dạng YYYY-MM.
+  period      String   @db.VarChar(7)
+  /// Đơn giá (đ/m²) với phí bắt buộc; mức gợi ý (đ) với đóng góp.
+  rate        Int
+  /// Hạn nộp; với đóng góp là ngày kết thúc đợt.
+  dueDate     DateTime @map("due_date") @db.Date
+  description String?  @db.VarChar(500)
+  createdById String?  @map("created_by_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  charges FeeCharge[]
+
+  @@index([type, period])
+  @@index([period])
+  @@map("fees")
+}
+
+/// Số phải thu của một căn hộ trong đợt. Mã căn, hộ khẩu, chủ sở hữu, diện tích được chụp lại lúc lập đợt.
+model FeeCharge {
+  id            String   @id @default(uuid()) @db.Uuid
+  feeId         String   @map("fee_id") @db.Uuid
+  /// Căn đã có khoản phải thu thì không xoá được (Restrict), để giữ lịch sử thu phí.
+  apartmentId   String   @map("apartment_id") @db.Uuid
+  apartmentCode String   @map("apartment_code") @db.VarChar(20)
+  householdCode String?  @map("household_code") @db.VarChar(20)
+  ownerName     String?  @map("owner_name") @db.VarChar(100)
+  area          Decimal  @db.Decimal(8, 2)
+  /// Số phải thu (đ), làm tròn đến đồng. Đóng góp tự nguyện: 0.
+  due           Int
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  fee       Fee          @relation(fields: [feeId], references: [id], onDelete: Cascade)
+  apartment Apartment    @relation(fields: [apartmentId], references: [id], onDelete: Restrict)
+  payments  FeePayment[]
+
+  @@unique([feeId, apartmentId])
+  @@index([apartmentId])
+  @@map("fee_charges")
+}
+
+/// Một lần nộp tiền. Nhập nhầm thì huỷ kèm lý do (voidedAt), không xoá, và không còn tính vào số đã thu.
+model FeePayment {
+  id            String    @id @default(uuid()) @db.Uuid
+  /// Không xoá được dòng phải thu (và đợt thu) đã có giao dịch (Restrict).
+  chargeId      String    @map("charge_id") @db.Uuid
+  amount        Int
+  payerName     String    @map("payer_name") @db.VarChar(80)
+  note          String?   @db.VarChar(200)
+  paidAt        DateTime  @default(now()) @map("paid_at") @db.Timestamptz(3)
+  collectedById String    @map("collected_by_id") @db.Uuid
+  voidedAt      DateTime? @map("voided_at") @db.Timestamptz(3)
+  voidReason    String?   @map("void_reason") @db.VarChar(200)
+  voidedById    String?   @map("voided_by_id") @db.Uuid
+
+  charge FeeCharge @relation(fields: [chargeId], references: [id], onDelete: Restrict)
+
+  @@index([chargeId, paidAt])
+  @@map("fee_payments")
 }

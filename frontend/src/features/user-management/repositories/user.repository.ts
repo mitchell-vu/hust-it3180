@@ -2,7 +2,7 @@ import type { UserRole } from "@/features/auth";
 import type { AccountStatus, CreateUserInput, UserAccount, UserFilter } from "../models/user.model";
 
 /**
- * Quản trị tài khoản (chỉ Admin). Endpoint backend dự kiến:
+ * Quản trị tài khoản (chỉ Admin). Endpoint backend:
  *   GET    /users?search=&role=&status=  → list
  *   POST   /users                         → create
  *   PATCH  /users/:id/role                → updateRole

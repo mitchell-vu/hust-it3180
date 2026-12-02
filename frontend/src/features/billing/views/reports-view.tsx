@@ -33,10 +33,7 @@ const CompletionRate = ({ completed, count, contribution }: { completed: number;
 export const ReportsView = () => {
     const vm = useReportsViewModel();
     const { totals } = vm;
-    const statementTotals = vm.statement.reduce(
-        (sum, row) => ({ due: sum.due + row.due, paid: sum.paid + row.paid, remaining: sum.remaining + row.remaining }),
-        { due: 0, paid: 0, remaining: 0 },
-    );
+    const { statementTotals } = vm;
     const empty = <TableEmptyState icon={BarChartSquare02} title="Chưa có số liệu" description="Thống kê sẽ xuất hiện khi có đợt thu phù hợp với bộ lọc." />;
 
     return (

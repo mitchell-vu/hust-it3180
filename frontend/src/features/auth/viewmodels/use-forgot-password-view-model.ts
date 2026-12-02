@@ -13,6 +13,12 @@ export type ForgotPasswordStep = (typeof FORGOT_PASSWORD_STEPS)[number];
 type Field = "email" | "otp" | ResetPasswordField;
 
 /**
+ * Backend không cho biết email có tồn tại hay không (để không lộ danh sách tài khoản),
+ * nên luôn chuyển sang bước OTP và nói theo kiểu "nếu có".
+ */
+const otpSentDescription = (email: string) => `Nếu ${email.trim()} có tài khoản trong hệ thống, mã xác thực đã được gửi tới hộp thư này.`;
+
+/**
  * Luồng quên mật khẩu: email → OTP → mật khẩu mới → hoàn tất.
  * State chỉ sống trong màn hình; F5 giữa chừng sẽ quay về bước đầu.
  */
@@ -90,7 +96,7 @@ export const useForgotPasswordViewModel = () => {
                 await requestOtp();
                 setOtp("");
                 setStep("otp");
-                toast.add({ type: "success", title: "Đã gửi mã xác thực", description: `Kiểm tra hộp thư ${email.trim()}.` });
+                toast.add({ type: "success", title: "Đã gửi yêu cầu", description: otpSentDescription(email) });
             }, "email"),
 
         /** Bước 2 → xác thực OTP. Nhận `code` để gọi ngay khi nhập đủ số (state `otp` chưa kịp cập nhật). */
@@ -107,7 +113,7 @@ export const useForgotPasswordViewModel = () => {
             try {
                 await requestOtp();
                 setOtp("");
-                toast.add({ type: "success", title: "Đã gửi lại mã xác thực", description: `Kiểm tra hộp thư ${email.trim()}.` });
+                toast.add({ type: "success", title: "Đã gửi lại yêu cầu", description: otpSentDescription(email) });
             } catch (error) {
                 handleError(error, "otp");
             } finally {

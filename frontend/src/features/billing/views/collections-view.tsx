@@ -9,7 +9,7 @@ import { TableCard } from "@/components/untitledui/application/table/table";
 import { BadgeWithDot } from "@/components/untitledui/base/badges/badges";
 import { Button } from "@/components/untitledui/base/buttons/button";
 import { Input } from "@/components/untitledui/base/input/input";
-import { type Fee, formatDate, formatMoney, formatPeriod, getRowStatus, summarizeFee } from "../models/billing.model";
+import { type Fee, formatDate, formatMoney, formatPeriod, getRowStatus } from "../models/billing.model";
 import { useFeeLedgerViewModel } from "../viewmodels/use-fee-ledger-view-model";
 import { BillingSelect } from "./billing-select";
 import { BillingTable } from "./billing-table";
@@ -24,7 +24,7 @@ const columns = ["Căn hộ", "Hộ khẩu", "Phải thu", "Đã thu", "Còn l�
 const paymentDate = new Intl.DateTimeFormat("vi-VN", { dateStyle: "short", timeStyle: "short", timeZone: "Asia/Ho_Chi_Minh" });
 
 const FeeTotals = ({ fee }: { fee: Fee }) => {
-    const total = summarizeFee(fee);
+    const total = fee; // backend đã tính sẵn phải thu / đã thu / còn lại / số căn
     const metrics =
         fee.type === "contribution"
             ? [
@@ -63,7 +63,7 @@ export const CollectionsView = () => {
                         <BillingSelect
                             label="Khoản thu"
                             disabled={!vm.fees.length}
-                            value={fee?.id ?? ""}
+                            value={vm.feeId}
                             onChange={vm.setFeeId}
                             items={vm.fees.map((item) => ({ id: item.id, label: `${item.name} · ${formatPeriod(item.period)}` }))}
                         />

@@ -1,0 +1,167 @@
+import { translateApiError } from "@/core/http/api-error";
+import { httpClient } from "@/core/http/http-client";
+import { fetchAllPages } from "@/core/http/paginate-all";
+import type { DebtRow, FeeReport, ReportApartment, ReportFilter, Statement } from "../models/billing-report.model";
+import type { Fee, FeeBase, FeeDraft, FeeRow, FeeSummary, FeeTotals, FeeType, Payment, PaymentDraft } from "../models/billing.model";
+import type { BillingRepository } from "./billing.repository";
+
+/* ---------- Dạng dữ liệu của API ---------- */
+
+interface FeeBaseDto {
+    id: string;
+    name: string;
+    type: FeeType;
+    period: string;
+    rate: number;
+    dueDate: string;
+    description: string | null;
+}
+
+interface FeeSummaryDto extends FeeBaseDto {
+    chargeCount: number;
+    paymentCount: number;
+    summary: FeeTotals;
+}
+
+interface ChargeDto {
+    apartmentId: string;
+    apartmentCode: string;
+    householdCode: string | null;
+    ownerName: string | null;
+    area: number;
+    due: number;
+    paid: number;
+    remaining: number;
+    completed: boolean;
+    overdue: boolean;
+}
+
+interface PaymentDto {
+    id: string;
+    apartmentId: string;
+    amount: number;
+    payerName: string;
+    note: string | null;
+    paidAt: string;
+    voidedAt: string | null;
+    voidReason: string | null;
+}
+
+interface FeeDetailDto extends FeeSummaryDto {
+    charges: ChargeDto[];
+    payments: PaymentDto[];
+}
+
+/* ---------- API → model ---------- */
+
+const toBase = ({ id, name, type, period, rate, dueDate, description }: FeeBaseDto): FeeBase => ({
+    id,
+    name,
+    type,
+    period,
+    rate,
+    dueDate,
+    description: description ?? "",
+});
+
+const toSummary = (dto: FeeSummaryDto): FeeSummary => ({
+    ...toBase(dto),
+    ...dto.summary,
+    chargeCount: dto.chargeCount,
+    paymentCount: dto.paymentCount,
+});
+
+const toRow = ({ ownerName, householdCode, ...row }: ChargeDto): FeeRow => ({ ...row, owner: ownerName ?? "", householdCode: householdCode ?? "" });
+
+const toPayment = (dto: PaymentDto): Payment => ({
+    id: dto.id,
+    apartmentId: dto.apartmentId,
+    amount: dto.amount,
+    at: dto.paidAt,
+    payer: dto.payerName,
+    note: dto.note ?? "",
+    ...(dto.voidedAt && { voided: { at: dto.voidedAt, reason: dto.voidReason ?? "" } }),
+});
+
+const toFee = (dto: FeeDetailDto): Fee => ({ ...toSummary(dto), rows: dto.charges.map(toRow), payments: dto.payments.map(toPayment) });
+
+const toBody = (draft: FeeDraft) => ({
+    name: draft.name.trim(),
+    type: draft.type,
+    period: draft.period,
+    rate: Number(draft.rate),
+    dueDate: draft.dueDate,
+    description: draft.description.trim(),
+});
+
+const reportQuery = ({ period, type }: ReportFilter) => ({ period, type });
+
+/** Lỗi theo trường của API → tên trường trên form thu tiền. */
+const translatePaymentError = translateApiError({}, { payerName: "payer" });
+
+export class ApiBillingRepository implements BillingRepository {
+    async list(): Promise<FeeSummary[]> {
+        return (await fetchAllPages<FeeSummaryDto>("/fees")).map(toSummary);
+    }
+
+    async get(id: string): Promise<Fee> {
+        return toFee(await httpClient.get<FeeDetailDto>(`/fees/${id}`));
+    }
+
+    async save(draft: FeeDraft, id?: string): Promise<Fee> {
+        const body = toBody(draft);
+        const dto = await (id ? httpClient.patch<FeeDetailDto>(`/fees/${id}`, body) : httpClient.post<FeeDetailDto>("/fees", body)).catch(translateApiError());
+        return toFee(dto);
+    }
+
+    async remove(id: string): Promise<void> {
+        await httpClient.delete(`/fees/${id}`).catch(translateApiError());
+    }
+
+    async syncCharges(id: string): Promise<{ added: number }> {
+        return httpClient.post<{ added: number }>(`/fees/${id}/charges/sync`).catch(translateApiError());
+    }
+
+    async collect(feeId: string, apartmentId: string, draft: PaymentDraft): Promise<Payment> {
+        const body = { apartmentId, amount: Number(draft.amount.trim()), payerName: draft.payer.trim(), note: draft.note.trim() };
+        return toPayment(await httpClient.post<PaymentDto>(`/fees/${feeId}/payments`, body).catch(translatePaymentError));
+    }
+
+    async voidPayment(feeId: string, paymentId: string, reason: string): Promise<Payment> {
+        return toPayment(await httpClient.post<PaymentDto>(`/fees/${feeId}/payments/${paymentId}/void`, { reason: reason.trim() }).catch(translateApiError()));
+    }
+
+    async feeReport(filter: ReportFilter): Promise<FeeReport> {
+        const dto = await httpClient.get<{ periods: string[]; totals: FeeReport["totals"]; items: (FeeTotals & { fee: FeeBaseDto })[] }>(
+            "/reports/fees",
+            reportQuery(filter),
+        );
+        return { periods: dto.periods, totals: dto.totals, items: dto.items.map(({ fee, ...totals }) => ({ ...totals, fee: toBase(fee) })) };
+    }
+
+    async debtReport(filter: ReportFilter): Promise<DebtRow[]> {
+        const dto = await httpClient.get<{ items: (ChargeDto & { fee: FeeBaseDto })[] }>("/reports/debts", reportQuery(filter));
+        return dto.items.map(({ fee, ...row }) => ({ ...toRow(row), fee: toBase(fee) }));
+    }
+
+    async reportApartments(): Promise<ReportApartment[]> {
+        const dto = await httpClient.get<{ items: { apartmentId: string; apartmentCode: string; householdCode: string | null; ownerName: string | null }[] }>(
+            "/reports/apartments",
+        );
+        return dto.items.map((item) => ({
+            id: item.apartmentId,
+            label: item.apartmentCode + (item.householdCode ? ` · ${item.householdCode}` : "") + (item.ownerName ? ` · ${item.ownerName}` : ""),
+        }));
+    }
+
+    async statement(apartmentId: string, filter: ReportFilter): Promise<Statement> {
+        const dto = await httpClient.get<{ totals: Statement["totals"]; items: (ChargeDto & { fee: FeeBaseDto; payments: PaymentDto[] })[] }>(
+            `/reports/apartments/${apartmentId}`,
+            reportQuery(filter),
+        );
+        return {
+            totals: dto.totals,
+            items: dto.items.map(({ fee, payments, ...row }) => ({ ...toRow(row), fee: toBase(fee), payments: payments.map(toPayment) })),
+        };
+    }
+}

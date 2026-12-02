@@ -1,132 +1,191 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# BlueMoon — Backend
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+NestJS 12 + Prisma 7 + PostgreSQL. API prefix `/api/v1`, Swagger UI ở `/docs`.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
-
-## Description
-
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
-
-## Project setup
+## Chạy local
 
 ```bash
-$ npm install
+cp .env.example .env              # rồi điền JWT_SECRET: openssl rand -base64 32
+npm install
+npm run db:up                     # Postgres trong Docker
+npm run db:migrate                # tạo bảng
+npm run db:seed                   # tài khoản + căn hộ mẫu
+npm run start:dev
 ```
 
-## Compile and run the project
+Mở http://localhost:3000/docs → `POST /auth/login` → copy `accessToken` → **Authorize**.
 
-```bash
-# development
-$ npm run start
+| Email               | Mật khẩu    | Vai trò              |
+| ------------------- | ----------- | -------------------- |
+| admin@bluemoon.vn   | Admin@123   | admin                |
+| quanly@bluemoon.vn  | Manager@123 | manager              |
+| ketoan@bluemoon.vn  | Ketoan@123  | accountant           |
+| levancu@bluemoon.vn | Levancu@123 | accountant (bị khoá) |
 
-# watch mode
-$ npm run start:dev
+OTP quên mật khẩu (v1.0 chưa gửi email thật) được in ra log server: `[Mail] ... Mã OTP: 123456`.
 
-# production mode
-$ npm run start:prod
+## Kiến trúc
+
+Modular monolith, mỗi feature một module; luồng một request:
+**Guard xác thực → Guard phân quyền → Pipe validate (zod) → Controller → Service → Repository → Prisma**.
+
+```
+src/
+├─ main.ts                 # prefix, CORS, Swagger
+├─ app.module.ts           # ghép module + guard/pipe/filter toàn cục
+├─ config/                 # validate biến môi trường (zod) lúc khởi động
+├─ prisma/                 # PrismaService
+├─ common/
+│  ├─ errors/              # AppException + ErrorCode, helper lỗi Prisma
+│  ├─ filters/             # 1 global filter: mọi lỗi → { statusCode, code, message, errors? }
+│  ├─ pagination/          # ?page=&pageSize= → { items, total, page, pageSize, totalPages }
+│  └─ validation/          # pipe validate + schema dùng chung (email, mật khẩu, SĐT, uuid)
+└─ modules/
+   ├─ auth/                # đăng nhập, refresh/logout, quên mật khẩu, provider JWT, store refresh token
+   ├─ authorization/       # role → permission (giống FE)
+   ├─ users/               # bảng users + quản trị tài khoản (admin)
+   ├─ account/             # /me: hồ sơ, đổi mật khẩu
+   ├─ mail/                # MailService (v1.0: ConsoleMailService)
+   ├─ apartments/          # CRUD căn hộ
+   ├─ households/          # hộ khẩu
+   ├─ residents/           # nhân khẩu
+   ├─ stays/               # tạm trú / tạm vắng
+   ├─ residence-changes/   # lịch sử thay đổi hồ sơ dân cư
+   ├─ fees/                # khoản thu, đợt thu, thu tiền, huỷ giao dịch (+ fee-ledger.ts: tính sổ thu)
+   └─ reports/             # thống kê thu phí (chỉ đọc)
 ```
 
-## Run tests
+Mỗi feature module có cùng khuôn:
 
-```bash
-# unit tests
-$ npm run test
+| File              | Việc                                                               |
+| ----------------- | ------------------------------------------------------------------ |
+| `*.controller.ts` | Chỉ HTTP: param, gọi 1 hàm service, status code, `@Can()`, Swagger |
+| `*.service.ts`    | Nghiệp vụ, ném `AppException` có `code`                            |
+| `*.repository.ts` | Query Prisma; không trả password hash ra ngoài                     |
+| `*.schemas.ts`    | Zod schema request + response (Swagger sinh từ đây)                |
+| `*.mapper.ts`     | Row → response (không trả row thô)                                 |
+| `*.policy.ts`     | Ai được làm gì, theo **permission**                                |
+| `*.spec.ts`       | Unit test (Vitest)                                                 |
 
-# e2e tests
-$ npm run test:e2e
+### Xác thực
 
-# test coverage
-$ npm run test:cov
+- `@nestjs/authentication`: global guard (mọi route cần đăng nhập trừ `@Public()`), `PasswordHasher` (scrypt), `TokenService`.
+- Access token JWT 15 phút + refresh token **dùng một lần, xoay vòng**. Dùng lại refresh token cũ → thu hồi cả chuỗi (phát hiện token bị đánh cắp).
+- "Ghi nhớ 30 ngày" (`remember: true`): phiên sống 30 ngày; không tick: 1 ngày.
+- User được load lại từ DB ở mỗi request: khoá / xoá / đổi vai trò có hiệu lực ngay.
+- Refresh token lưu trong Postgres (chỉ lưu SHA-256), OTP và reset token cũng chỉ lưu hash.
+- Rate limit: đăng nhập 10 lần/phút/IP, quên mật khẩu 3 lần/phút/IP, OTP tối đa 5 lần thử mỗi mã.
+- Quên mật khẩu luôn trả 204, kể cả email không tồn tại hoặc bị khoá (không lộ email nào có trong hệ thống).
+
+### Tìm kiếm
+
+`?search=` của căn hộ và tài khoản không phân biệt hoa thường và **không dấu** ("nguyen" khớp "Nguyễn", "do" khớp "Đỗ"), dùng extension `unaccent` của Postgres (migration `unaccent_search`). Thêm bảng/cột tìm kiếm ở `src/common/database/unaccent-search.ts`.
+
+### Phân quyền
+
+`@nestjs/authorization`, **từ chối mặc định**: route nào không có `@Can()` / `@Can.Anyone()` / `@Public()` là 403.
+
+| Vai trò      | `accounts.manage` | `residents.manage` | `fees.manage` | `reports.view` |
+| ------------ | :---------------: | :----------------: | :-----------: | :------------: |
+| `admin`      |         ✓         |         ✓          |       ✓       |       ✓        |
+| `manager`    |                   |         ✓          |               |       ✓        |
+| `accountant` |                   |                    |       ✓       |       ✓        |
+
+## API v1.0
+
+| Method | Path                                 | Quyền                                                       |
+| ------ | ------------------------------------ | ----------------------------------------------------------- |
+| POST   | `/auth/login`                        | public                                                      |
+| POST   | `/auth/refresh`                      | public                                                      |
+| POST   | `/auth/logout`                       | public (gửi refresh token)                                  |
+| GET    | `/auth/me`                           | đã đăng nhập — user + `permissions[]`                       |
+| POST   | `/auth/forgot-password`              | public                                                      |
+| POST   | `/auth/forgot-password/verify`       | public                                                      |
+| POST   | `/auth/reset-password`               | public                                                      |
+| GET    | `/me`                                | đã đăng nhập                                                |
+| PATCH  | `/me`                                | đã đăng nhập                                                |
+| POST   | `/me/change-password`                | đã đăng nhập — trả cặp token mới                            |
+| GET    | `/users`                             | `accounts.manage`                                           |
+| GET    | `/users/:id`                         | `accounts.manage`                                           |
+| POST   | `/users`                             | `accounts.manage`                                           |
+| PATCH  | `/users/:id/role`                    | `accounts.manage`                                           |
+| PATCH  | `/users/:id/status`                  | `accounts.manage`                                           |
+| DELETE | `/users/:id`                         | `accounts.manage`                                           |
+| GET    | `/apartments`                        | `residents.manage` hoặc `fees.manage`                       |
+| GET    | `/apartments/:id`                    | `residents.manage` hoặc `fees.manage`                       |
+| POST   | `/apartments`                        | `residents.manage`                                          |
+| PATCH  | `/apartments/:id`                    | `residents.manage`                                          |
+| DELETE | `/apartments/:id`                    | `residents.manage` — 409 nếu còn hộ khẩu                    |
+| GET    | `/households`                        | `residents.manage`                                          |
+| GET    | `/households/:id`                    | `residents.manage`                                          |
+| POST   | `/households`                        | `residents.manage`                                          |
+| PATCH  | `/households/:id`                    | `residents.manage`                                          |
+| DELETE | `/households/:id`                    | `residents.manage` — 409 nếu còn nhân khẩu                  |
+| GET    | `/residents`                         | `residents.manage`                                          |
+| GET    | `/residents/:id`                     | `residents.manage`                                          |
+| POST   | `/residents`                         | `residents.manage`                                          |
+| PATCH  | `/residents/:id`                     | `residents.manage`                                          |
+| DELETE | `/residents/:id`                     | `residents.manage` — 409 nếu là chủ hộ / còn đăng ký cư trú |
+| GET    | `/stays`                             | `residents.manage`                                          |
+| GET    | `/stays/:id`                         | `residents.manage`                                          |
+| POST   | `/stays`                             | `residents.manage`                                          |
+| PATCH  | `/stays/:id`                         | `residents.manage`                                          |
+| DELETE | `/stays/:id`                         | `residents.manage`                                          |
+| GET    | `/residence-changes?kind=&recordId=` | `residents.manage` — lịch sử một hồ sơ                      |
+
+| GET | `/fees?type=&period=&search=` | `fees.manage` — đợt thu kèm số liệu tổng hợp |
+| GET | `/fees/:id` | `fees.manage` — số liệu từng căn + giao dịch |
+| POST | `/fees` | `fees.manage` — lập đợt (ghi số phải thu cho mọi căn) |
+| PATCH | `/fees/:id` | `fees.manage` |
+| DELETE | `/fees/:id` | `fees.manage` — 409 nếu đã có giao dịch |
+| POST | `/fees/:id/charges/sync` | `fees.manage` — bổ sung căn hộ mới |
+| POST | `/fees/:id/payments` | `fees.manage` — ghi nhận một lần nộp |
+| POST | `/fees/:id/payments/:paymentId/void` | `fees.manage` — huỷ giao dịch kèm lý do |
+| GET | `/reports/fees?period=&type=` | `reports.view` — tổng hợp theo khoản thu |
+| GET | `/reports/debts?period=&type=` | `reports.view` — công nợ, quá hạn lên đầu |
+| GET | `/reports/apartments` | `reports.view` — các căn có khoản phải thu |
+| GET | `/reports/apartments/:apartmentId?period=&type=` | `reports.view` — bảng kê một căn |
+
+### Quy tắc thu phí
+
+- Lập đợt: ghi một dòng phải thu cho **mọi** căn hộ, chụp lại mã căn, hộ khẩu, chủ sở hữu, diện tích. Phí bắt buộc = m² × đơn giá, làm tròn đến đồng; đóng góp tự nguyện = 0 (chỉ có mức gợi ý).
+- Đơn giá phí dịch vụ 2.500–16.500 đ/m², phí quản lý từ 7.000 đ/m². Mỗi loại phí bắt buộc chỉ một đợt mỗi kỳ (khoá advisory theo loại + kỳ nên hai người lập cùng lúc cũng không trùng). Hạn nộp không trước ngày đầu kỳ.
+- Đợt đã có giao dịch (kể cả đã huỷ): chỉ sửa được tên, hạn nộp, mô tả; không xoá được. Đổi đơn giá / loại khi chưa có giao dịch thì tính lại số phải thu.
+- Thu tiền: phí bắt buộc không được vượt số còn phải thu (khoá dòng phải thu khi kiểm tra); đóng góp nộp bao nhiêu cũng được. Huỷ giao dịch phải có lý do, giao dịch giữ lại và không còn tính vào số đã thu.
+- Quá hạn: phí bắt buộc chưa nộp đủ sau hạn nộp (theo ngày giờ Việt Nam). Đóng góp không bao giờ quá hạn.
+- Màn thu phí và thống kê dùng chung một hàm tính sổ thu (`src/modules/fees/fee-ledger.ts`) nên số liệu luôn khớp nhau.
+- Căn hộ đã có khoản phải thu thì không xoá được (409 `APARTMENT_IN_USE`).
+
+### Quy tắc của cụm dân cư
+
+- Chủ hộ phải là nhân khẩu **đang cư trú** của chính hộ đó. Hộ mới chưa có thành viên nên chưa chọn chủ hộ: thêm thành viên rồi sửa hộ.
+- Chủ hộ không được chuyển hộ, đổi trạng thái hay bị xoá khi chưa đổi chủ hộ khác.
+- Tạm vắng phải là nhân khẩu trong hệ thống; tạm trú có thể là người ngoài (`guestName`). Các đăng ký của cùng một nhân khẩu không được chồng ngày.
+- Không xoá được căn còn hộ khẩu, hộ còn nhân khẩu (kể cả đã chuyển đi / đã mất), nhân khẩu còn đăng ký cư trú: khoá ngoại `ON DELETE RESTRICT`, API trả 409.
+- Mọi thao tác thêm / sửa / xoá hồ sơ dân cư (kể cả căn hộ) được ghi vào `residence_changes` trong cùng transaction: ảnh chụp trước/sau, người làm, thời điểm (`recordResidenceChange` trong `residence-changes.repository.ts`). Lịch sử của một hộ khẩu gồm cả thay đổi của các thành viên trong hộ.
+- Các quy tắc "kiểm tra rồi ghi" khoá dòng nhân khẩu bằng `SELECT … FOR UPDATE` để hai request đồng thời không cùng lọt qua.
+
+### Lỗi
+
+```json
+{
+  "statusCode": 409,
+  "code": "APARTMENT_CODE_TAKEN",
+  "message": "Mã căn hộ đã tồn tại.",
+  "errors": { "code": "Mã căn hộ đã tồn tại." }
+}
 ```
 
-## Deployment
+`errors` (lỗi theo trường) có ở lỗi validate và các lỗi gắn với một ô nhập. Danh sách mã: `src/common/errors/error-codes.ts`.
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
+## Lệnh
 
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
-
-```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
-```
-
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
-
-## Observability
-
-In production applications, observability is essential for understanding how your system behaves, detecting issues early, and maintaining reliable performance.
-
-[NestJS Observe](https://observe.nestjs.com) automatically instruments your NestJS application, giving you deep visibility into your system with minimal setup:
-
-- **Distributed tracing:** Follow requests across services and understand how they flow through your system.
-- **Waterfall analysis:** Visualize request execution and identify slow operations, bottlenecks, and unexpected delays.
-- **Performance analysis:** Analyze application performance in real time and quickly pinpoint areas that need optimization.
-- **Metrics:** Track key application and infrastructure metrics to understand system health and performance trends.
-- **Logging:** Centralize and correlate logs with traces and other telemetry to make debugging easier.
-- **Error tracking:** Detect errors quickly and investigate their root causes with the surrounding context.
-- **SLA monitoring:** Track service-level objectives and identify when your application is approaching or exceeding defined thresholds.
-- **Alarms and alerts:** Set up alerts for critical errors, performance degradation, SLA violations, and other anomalies so your team can react quickly.
-
-To add it to this project, run this and approve the code it prints at [observe.nestjs.com/link](https://observe.nestjs.com/link) - signing up for free if you have no account:
-
-```bash
-$ npx @nestjs/observe link
-```
-
-It installs `@nestjs/observe`, wires it into `AppModule` and `main.ts`, and writes the app key and secret into `.env`, which every `nest start` script (`start`, `start:dev`, `start:debug`) then loads. In production, set `OBSERVE_APP_KEY` and `OBSERVE_APP_SECRET` in the environment instead.
-
-Or do it by hand:
-
-```bash
-$ npm install @nestjs/observe
-```
-
-Then follow the [setup guide](https://docs.nestjs.com/observability/sdk) - it takes a single import and an app key.
-
-The free plan needs no payment details and covers 300,000 events a month. You can also browse the [live demo](https://www.observe-demo.nestjs.com/dashboard) first - the whole dashboard over a busy service's data, with nothing to install.
-
-## Resources
-
-Check out a few resources that may come in handy when working with NestJS:
-
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Auto-instrument your application with [NestJS Observe](https://observe.nestjs.com). Distributed tracing, metrics, and logging made easy. Error tracking and performance monitoring for your NestJS applications.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
-
-## Support
-
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
-
-## License
-
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+| Lệnh                 | Việc                      |
+| -------------------- | ------------------------- |
+| `npm run start:dev`  | chạy dev, watch           |
+| `npm run db:migrate` | tạo/áp migration (dev)    |
+| `npm run db:deploy`  | áp migration (production) |
+| `npm run db:seed`    | dữ liệu mẫu               |
+| `npm run db:studio`  | Prisma Studio             |
+| `npm test`           | unit test                 |
+| `npm run lint`       | oxlint                    |

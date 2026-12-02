@@ -113,6 +113,8 @@ const ResidenceView = <K extends ResidenceKind>({ kind, definition }: { kind: K;
                         ) : (
                             <Table.Body
                                 items={vm.pageRecords}
+                                // Ô hiển thị đọc thêm từ vm.data (mã căn, tên chủ hộ, số thành viên…): vẽ lại dòng khi dữ liệu đổi.
+                                dependencies={[vm.data]}
                                 renderEmptyState={() =>
                                     vm.search.trim() ? (
                                         <TableEmptyState
