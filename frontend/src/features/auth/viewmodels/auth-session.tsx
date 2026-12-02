@@ -1,4 +1,7 @@
 import { type PropsWithChildren, createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { httpClient } from "@/core/http/http-client";
+import { tokenStore } from "@/core/http/token-store";
+import { toast } from "@/core/toast";
 import { authRepository, sessionRepository } from "../auth.container";
 import { type AuthUser, type LoginInput, SessionInvalidError } from "../models/auth.model";
 import { assertValidLogin } from "../models/auth.validation";
@@ -17,37 +20,62 @@ interface AuthSessionViewModel {
 
 const AuthSessionContext = createContext<AuthSessionViewModel | null>(null);
 
+/** User lưu sẵn chỉ dùng để hiển thị ngay khi F5; không có token thì coi như chưa đăng nhập. */
+const loadCachedUser = () => {
+    const cached = sessionRepository.load();
+    if (cached && tokenStore.hasSession) return cached;
+    sessionRepository.clear();
+    return null;
+};
+
 export const AuthSessionProvider = ({ children }: PropsWithChildren) => {
     // Đọc phiên đồng bộ để F5 không bị "nháy" sang trang login.
-    const [user, setUser] = useState<AuthUser | null>(() => sessionRepository.load());
+    const [user, setUser] = useState<AuthUser | null>(loadCachedUser);
     const userId = user?.id;
 
-    const logout = useCallback(() => {
+    /** Chỉ xoá phiên phía client (token đã bị backend từ chối). */
+    const clearSession = useCallback(() => {
         sessionRepository.clear();
+        tokenStore.clear();
         setUser(null);
     }, []);
+
+    const logout = useCallback(() => {
+        void authRepository.logout();
+        clearSession();
+    }, [clearSession]);
 
     const updateUser = useCallback((next: AuthUser) => {
         sessionRepository.update(next);
         setUser(next);
     }, []);
 
+    // Refresh token hết hạn / bị thu hồi / tài khoản bị khoá giữa chừng → về trang đăng nhập.
+    useEffect(
+        () =>
+            httpClient.onSessionExpired(() => {
+                clearSession();
+                toast.add({ type: "warning", title: "Phiên đăng nhập đã hết hạn", description: "Vui lòng đăng nhập lại." });
+            }),
+        [clearSession],
+    );
+
     // Mỗi lần mở app, hỏi lại backend: tài khoản có thể đã bị khoá / xoá / đổi vai trò.
     useEffect(() => {
         if (!userId) return;
         let cancelled = false;
         authRepository
-            .getCurrentUser(userId)
+            .getCurrentUser()
             .then((fresh) => !cancelled && updateUser(fresh))
-            .catch((error) => !cancelled && error instanceof SessionInvalidError && logout());
+            .catch((error) => !cancelled && error instanceof SessionInvalidError && clearSession());
         return () => {
             cancelled = true;
         };
-    }, [userId, updateUser, logout]);
+    }, [userId, updateUser, clearSession]);
 
     const login = useCallback(async (input: LoginInput) => {
         assertValidLogin(input);
-        const loggedIn = await authRepository.login(input.email.trim(), input.password);
+        const loggedIn = await authRepository.login(input.email.trim(), input.password, input.remember);
         sessionRepository.save(loggedIn, input.remember);
         setUser(loggedIn);
         return loggedIn;

@@ -58,12 +58,6 @@ export class SessionInvalidError extends AppError {
     }
 }
 
-export class AccountNotFoundError extends AppError {
-    constructor() {
-        super("Không tìm thấy tài khoản với email này.");
-    }
-}
-
 export class InvalidOtpError extends AppError {
     constructor() {
         super("Mã xác thực không đúng hoặc đã hết hạn.");
