@@ -22,6 +22,7 @@ export const ResidenceForm = <K extends ResidenceKind>({ definition, draft, data
         {definition.fields.map((field) => {
             const range = definition.dateRange;
             if (range && field.key === range.end) return null;
+            if (field.visible && !field.visible(draft)) return null;
             if (range && field.key === range.start) {
                 return (
                     <ResidenceDateRangeField
@@ -70,6 +71,7 @@ export const ResidenceForm = <K extends ResidenceKind>({ definition, draft, data
                     {...props}
                     placeholder={field.placeholder}
                     inputMode={field.inputMode}
+                    type={field.inputType}
                     value={value}
                     onChange={(next) => onChange(field.key, next)}
                     hint={hint}

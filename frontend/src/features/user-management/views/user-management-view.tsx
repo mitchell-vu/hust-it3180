@@ -1,8 +1,8 @@
 import { AlertCircle, DotsVertical, Lock01, LockUnlocked01, Plus, SearchLg, Trash01, Users01 } from "@untitledui/icons";
-import { ListTableCard } from "@/components/ui/list-table-card";
 import { ConfirmDialog } from "@/components/ui/modals/confirm-dialog";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton/skeleton";
+import { PaginatedTableCardRoot } from "@/components/ui/table/paginated-table-card-root";
 import { EmptyState } from "@/components/untitledui/application/empty-state/empty-state";
 import { Table, TableCard } from "@/components/untitledui/application/table/table";
 import { Avatar } from "@/components/untitledui/base/avatar/avatar";
@@ -38,7 +38,7 @@ export const UserManagementView = () => {
                 }
             />
 
-            <ListTableCard>
+            <PaginatedTableCardRoot pagination={vm.pagination}>
                 <TableCard.Header
                     title="Thành viên Ban quản trị"
                     badge={vm.isLoading ? undefined : `${vm.users.length} tài khoản`}
@@ -46,7 +46,7 @@ export const UserManagementView = () => {
                     className="md:flex-col xl:flex-row xl:items-center"
                 />
                 <UsersTable vm={vm} />
-            </ListTableCard>
+            </PaginatedTableCardRoot>
 
             <Dialogs vm={vm} />
         </PageContainer>
@@ -119,7 +119,7 @@ const UsersTable = ({ vm }: { vm: UserManagementViewModel }) => {
         <Table aria-label="Danh sách tài khoản" sortDescriptor={vm.sortDescriptor} onSortChange={vm.setSortDescriptor}>
             <UsersTableHeader />
 
-            <Table.Body items={vm.users} renderEmptyState={() => <EmptyUsers vm={vm} />}>
+            <Table.Body items={vm.pageUsers} renderEmptyState={() => <EmptyUsers vm={vm} />}>
                 {(user) => {
                     const canChangeRole = user.id !== vm.currentUserId;
                     return (

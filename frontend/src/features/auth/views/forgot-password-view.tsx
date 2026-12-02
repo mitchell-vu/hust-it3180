@@ -97,8 +97,12 @@ const OtpStep = ({ vm }: StepProps) => (
                     onComplete={vm.submitOtp}
                     containerClassName="justify-center"
                 >
-                    {Array.from({ length: vm.otpLength }, (_, i) => (
+                    {Array.from({ length: vm.otpLength / 2 }, (_, i) => (
                         <PinInput.Slot key={i} index={i} />
+                    ))}
+                    <PinInput.Separator className="text-4xl" />
+                    {Array.from({ length: vm.otpLength / 2 }, (_, i) => (
+                        <PinInput.Slot key={i + vm.otpLength / 2} index={i + vm.otpLength / 2} />
                     ))}
                 </PinInput.Group>
                 {vm.fieldErrors.otp && <PinInput.Description isInvalid>{vm.fieldErrors.otp}</PinInput.Description>}

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ValidationError, getErrorMessage } from "@/core/errors";
 import { toast } from "@/core/toast";
+import { usePagination } from "@/core/use-pagination";
 import { type ResidenceDefinition, displayField, normalizeSearch, residentDefinition } from "../models/residence-fields";
 import { EMPTY_RESIDENCE, type ResidenceDraft, type ResidenceKind, type ResidenceRecord } from "../models/residence.model";
 import type { ResidenceRepository } from "../repositories/residence.repository";
@@ -9,8 +10,9 @@ type Dialog<K extends ResidenceKind> = { type: "edit"; id?: string; draft: Resid
 
 const normalizeDraft = <K extends ResidenceKind>(definition: ResidenceDefinition<K>, draft: ResidenceDraft<K>) =>
     Object.fromEntries(
-        definition.fields.map(({ key, inputMode, fromInput }) => {
-            const value = String(draft[key]).trim();
+        definition.fields.map(({ key, inputMode, fromInput, visible }) => {
+            // Trường bị ẩn (không áp dụng) thì không lưu giá trị cũ.
+            const value = visible && !visible(draft) ? "" : String(draft[key] ?? "").trim();
             return [key, fromInput?.(value) ?? (inputMode === "decimal" ? value.replace(",", ".") : value)];
         }),
     ) as ResidenceDraft<K>;
@@ -50,6 +52,8 @@ export const useResidenceViewModel = <K extends ResidenceKind>(kind: K, definiti
         definition.fields.some((field) => normalizeSearch(displayField(field, record, data)).includes(query)),
     );
 
+    const page = usePagination(records);
+
     const openDialog = (next: Dialog<K>) => {
         setDialog(next);
         setIsDialogOpen(true);
@@ -68,7 +72,7 @@ export const useResidenceViewModel = <K extends ResidenceKind>(kind: K, definiti
             draft: record
                 ? (Object.fromEntries(
                       definition.fields.map(({ key, toInput }) => {
-                          const value = String((record as ResidenceDraft<K>)[key]);
+                          const value = String((record as ResidenceDraft<K>)[key] ?? "");
                           return [key, toInput?.(value) ?? value];
                       }),
                   ) as ResidenceDraft<K>)
@@ -142,6 +146,8 @@ export const useResidenceViewModel = <K extends ResidenceKind>(kind: K, definiti
         busy,
         load,
         records,
+        pageRecords: page.items,
+        pagination: page.pagination,
         retry: () => {
             setLoad({ loading: true });
             setAttempt((current) => current + 1);

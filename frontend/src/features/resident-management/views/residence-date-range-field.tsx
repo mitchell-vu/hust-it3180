@@ -2,7 +2,6 @@ import { useId, useState } from "react";
 import { type CalendarDate, parseDate } from "@internationalized/date";
 import { type DateValue, I18nProvider } from "react-aria-components";
 import { DateRangePicker } from "@/components/untitledui/application/date-picker/date-range-picker";
-import { HintText } from "@/components/untitledui/base/input/hint-text";
 
 interface ResidenceDateRangeFieldProps {
     start: string;
@@ -56,9 +55,10 @@ export const ResidenceDateRangeField = ({ start, end, error, disabled, onChange 
                 />
             </I18nProvider>
             {error && (
-                <HintText id={id + "-error"} isInvalid>
+                // Không dùng HintText: trong Dialog, slot "errorMessage" của react-aria không tồn tại và làm lỗi trang.
+                <p id={id + "-error"} className="text-sm text-error-primary">
                     {error}
-                </HintText>
+                </p>
             )}
         </div>
     );

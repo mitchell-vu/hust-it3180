@@ -2,6 +2,9 @@ import type { ReactNode } from "react";
 import { Skeleton } from "@/components/ui/skeleton/skeleton";
 import { Table } from "@/components/untitledui/application/table/table";
 
+/** Cột chữ dài (tên khoản thu, loại) rộng hơn và được xuống dòng; các cột còn lại (mã, số tiền, ngày) giữ trên một dòng. */
+const WIDE_COLUMNS = new Set(["Khoản thu", "Tên khoản thu", "Loại", "Loại khoản thu"]);
+
 interface BillingTableProps {
     title: string;
     columns: string[];
@@ -14,7 +17,14 @@ export const BillingTable = ({ title, columns, loading, empty, rows }: BillingTa
     <Table aria-label={title}>
         <Table.Header>
             {columns.map((label, index) => (
-                <Table.Head key={index} id={`column-${index}`} label={label} isRowHeader={index === 0} aria-label={label || "Thao tác"} />
+                <Table.Head
+                    key={index}
+                    id={`column-${index}`}
+                    label={label}
+                    isRowHeader={index === 0}
+                    aria-label={label || "Thao tác"}
+                    className={WIDE_COLUMNS.has(label) ? "min-w-48" : undefined}
+                />
             ))}
         </Table.Header>
         {loading ? (
@@ -34,7 +44,9 @@ export const BillingTable = ({ title, columns, loading, empty, rows }: BillingTa
                 {(row) => (
                     <Table.Row id={row.id} onAction={row.onAction} className={row.onAction ? "cursor-pointer" : undefined}>
                         {row.cells.map((cell, index) => (
-                            <Table.Cell key={index}>{cell}</Table.Cell>
+                            <Table.Cell key={index} className={WIDE_COLUMNS.has(columns[index]) ? undefined : "whitespace-nowrap"}>
+                                {cell}
+                            </Table.Cell>
                         ))}
                     </Table.Row>
                 )}

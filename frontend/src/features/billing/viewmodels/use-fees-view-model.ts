@@ -1,6 +1,12 @@
 import { useState } from "react";
-import { EMPTY_FEE, FEE_TYPES, type Fee, type FeeDraft, formatPeriod } from "../models/billing.model";
+import { usePagination } from "@/core/use-pagination";
+import { EMPTY_FEE, FEE_TYPES, type Fee, type FeeDraft, formatPeriod, todayIso } from "../models/billing.model";
 import { useBillingViewModel } from "./use-billing-view-model";
+
+const toDraft = (fee?: Fee): FeeDraft =>
+    fee
+        ? { name: fee.name, type: fee.type, period: fee.period, rate: String(fee.rate), dueDate: fee.dueDate, description: fee.description }
+        : { ...EMPTY_FEE, period: todayIso().slice(0, 7) };
 
 export const useFeesViewModel = () => {
     const billing = useBillingViewModel();
@@ -12,9 +18,10 @@ export const useFeesViewModel = () => {
     const matches = billing.fees.filter((fee) =>
         [fee.name, FEE_TYPES[fee.type], formatPeriod(fee.period)].some((value) => value.toLocaleLowerCase("vi").includes(query)),
     );
+    const page = usePagination(matches);
     const open = (type: "edit" | "remove", fee?: Fee) => {
         setModal({ type, fee });
-        setDraft(fee ? { name: fee.name, period: fee.period, rate: String(fee.rate), type: fee.type } : EMPTY_FEE);
+        setDraft(toDraft(fee));
         billing.clearErrors();
         setOpen(true);
     };
@@ -24,6 +31,8 @@ export const useFeesViewModel = () => {
         search,
         setSearch,
         matches,
+        pageMatches: page.items,
+        pagination: page.pagination,
         modal,
         isOpen,
         draft,

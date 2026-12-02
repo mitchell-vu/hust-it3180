@@ -52,7 +52,19 @@ export class MockResidenceRepository implements ResidenceRepository {
 
     private read(): ResidenceSnapshot {
         const stored = localStorage.getItem(STORAGE_KEY);
-        return stored ? ({ stays: [], ...JSON.parse(stored) } as ResidenceSnapshot) : createMockResidenceData();
+        if (!stored) return createMockResidenceData();
+        const data = { stays: [], ...JSON.parse(stored) } as ResidenceSnapshot;
+        // Bổ sung trường mới cho dữ liệu lưu từ phiên bản trước.
+        return {
+            ...data,
+            apartments: data.apartments.map((item) => ({
+                ...item,
+                ownerPhone: item.ownerPhone ?? "",
+                status: item.status ?? (item.owner ? "occupied" : "vacant"),
+            })),
+            residents: data.residents.map((item) => ({ ...item, gender: item.gender ?? "", phone: item.phone ?? "", email: item.email ?? "" })),
+            stays: data.stays.map((item) => ({ ...item, guestName: item.guestName ?? "", guestIdentity: item.guestIdentity ?? "" })),
+        };
     }
 
     private write(operation: () => ResidenceSnapshot) {

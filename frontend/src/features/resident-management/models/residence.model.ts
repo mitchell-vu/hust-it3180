@@ -1,9 +1,17 @@
+export const APARTMENT_STATUSES = {
+    occupied: "Đang ở",
+    rented: "Cho thuê",
+    vacant: "Để trống",
+} as const;
+
 export interface Apartment {
     id: string;
     code: string;
     floor: string;
     area: string;
     owner: string;
+    ownerPhone: string;
+    status: keyof typeof APARTMENT_STATUSES;
 }
 
 export interface Household {
@@ -19,11 +27,16 @@ export const RESIDENT_STATUSES = {
     deceased: "Đã mất",
 } as const;
 
+export const GENDERS = { male: "Nam", female: "Nữ" } as const;
+
 export interface Resident {
     id: string;
     name: string;
     birthDate: string;
+    gender: keyof typeof GENDERS | "";
     identity: string;
+    phone: string;
+    email: string;
     householdId: string;
     relationship: string;
     status: keyof typeof RESIDENT_STATUSES;
@@ -33,7 +46,10 @@ export const STAY_TYPES = { temporary: "Tạm trú", absence: "Tạm vắng" } a
 
 export interface Stay {
     id: string;
+    /** Nhân khẩu trong hệ thống. Để trống khi người tạm trú đến từ nơi khác (nhập `guestName`). */
     residentId: string;
+    guestName: string;
+    guestIdentity: string;
     type: keyof typeof STAY_TYPES;
     start: string;
     end: string;

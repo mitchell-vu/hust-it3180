@@ -7,7 +7,8 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 
 export default defineConfig([
-    globalIgnores(["dist"]),
+    // File cài bằng CLI UntitledUI: không sửa trực tiếp (xem UNTITLEDUI_CHANGES.md) nên không lint.
+    globalIgnores(["dist", "src/components/untitledui", "src/hooks", "src/providers"]),
     {
         files: ["**/*.{ts,tsx}"],
         extends: [js.configs.recommended, tseslint.configs.recommended, reactHooks.configs.flat.recommended, reactRefresh.configs.vite, prettier],

@@ -4,12 +4,11 @@ MVVM + Repository, chia theo **feature**. Mỗi feature (auth, hộ khẩu, kho�
 
 ```
 src/
-├─ core/                     # Dùng chung mọi feature: lỗi (AppError, ValidationError), hàm validate, toast
+├─ core/                     # Dùng chung mọi feature: lỗi (AppError, ValidationError), hàm validate, toast, xuất CSV
 ├─ components/untitledui/    # UI kit UntitledUI — KHÔNG sửa trực tiếp, xem UNTITLEDUI_CHANGES.md
 ├─ components/ui/            # Component của app ghép từ UntitledUI (PageHeader, AppModal, ConfirmDialog, Toaster, Skeleton…)
 ├─ utils/                    # Hàm tiện ích (cx, định dạng ngày, chữ viết tắt cho avatar)
 ├─ mocks/                    # "Database" giả lập backend (localStorage); xoá khi có API thật
-├─ pages/                    # Trang đơn giản chưa thuộc feature nào (tổng quan, "đang phát triển")
 ├─ app/                      # Routes, layout, sidebar, menu theo quyền (navigation.ts)
 └─ features/<feature>/
    ├─ models/                # Kiểu dữ liệu, hằng số, lỗi nghiệp vụ, hàm validate (thuần, không React)
@@ -59,14 +58,13 @@ await toast.promise(save(), { loading: "Đang lưu...", success: "Đã lưu", er
 
 ## Các feature hiện có
 
-| Feature           | Màn hình                                       | Ai dùng                   |
-| ----------------- | ---------------------------------------------- | ------------------------- |
-| `auth`            | Đăng nhập, quên mật khẩu, phiên, phân quyền    | Tất cả                    |
-| `account`         | Tài khoản của tôi: sửa thông tin, đổi mật khẩu | Tất cả người đã đăng nhập |
-| `resident-management` | Căn hộ, hộ khẩu, nhân khẩu, tạm trú / tạm vắng | `residents.manage` |
-| `billing` | Khoản thu, thanh toán theo hộ, thống kê | `fees.manage`, `reports.view` |
-| `dashboard` | Tổng quan theo quyền | Người đã đăng nhập |
-| `user-management` | Quản trị tài khoản: tạo, phân quyền, khoá, xoá | Admin (`accounts.manage`) |
+| Feature               | Màn hình                                                                                 | Ai dùng                       |
+| --------------------- | ---------------------------------------------------------------------------------------- | ----------------------------- |
+| `auth`                | Đăng nhập, quên mật khẩu, phiên, phân quyền                                              | Tất cả                        |
+| `account`             | Tài khoản của tôi: sửa thông tin, đổi mật khẩu                                           | Tất cả người đã đăng nhập     |
+| `resident-management` | Căn hộ, hộ khẩu, nhân khẩu, tạm trú / tạm vắng                                           | `residents.manage`            |
+| `billing`             | Khoản thu, thu phí theo căn hộ, thống kê (theo khoản, công nợ, bảng kê căn hộ, xuất CSV) | `fees.manage`, `reports.view` |
+| `user-management`     | Quản trị tài khoản: tạo, phân quyền, khoá, xoá                                           | Admin (`accounts.manage`)     |
 
 ## Phân quyền
 
@@ -103,10 +101,11 @@ ViewModel và View không phải sửa.
 - OTP quên mật khẩu: `123456`.
 - Dữ liệu lưu ở localStorage key `bluemoon.mock-db.accounts`. Xoá key này để về dữ liệu mẫu ban đầu.
 
-
 ## Dữ liệu mock V1
 
 - Dân cư lưu tại `bluemoon.mock-db.residence`, tự nạp căn hộ, hộ khẩu, nhân khẩu và đăng ký cư trú mẫu khi chưa có dữ liệu.
-- Thu phí lưu tại `bluemoon.mock-db.billing`. Dữ liệu ban đầu gồm phí dịch vụ, phí quản lý, đóng góp tự nguyện và một số lượt thanh toán mẫu.
-- Khi lập đợt, mỗi hộ liên kết với căn hộ được ghi một dòng phải thu. Đơn giá phí định kỳ tính theo m² và làm tròn đến đồng. Đóng góp tự nguyện có mức gợi ý và cho phép nộp theo số tiền thực tế.
-- Danh sách hộ và diện tích được chụp tại lúc lập đợt. Số đã thu được cộng từ các lần nộp của từng hộ.
+- Thu phí lưu tại `bluemoon.mock-db.billing.v2`. Dữ liệu ban đầu gồm phí dịch vụ, phí quản lý, đóng góp tự nguyện và một số lượt thanh toán mẫu (có một giao dịch đã huỷ).
+- Khi lập đợt, **mỗi căn hộ** được ghi một dòng phải thu (kể cả căn chưa có hộ khẩu, vì chủ sở hữu vẫn phải đóng phí theo m²). Đơn giá tính theo m² và làm tròn đến đồng. Đóng góp tự nguyện có mức gợi ý và cho phép nộp theo số tiền thực tế.
+- Diện tích, mã hộ khẩu và chủ sở hữu được chụp tại lúc lập đợt. Căn hộ thêm sau đó được đưa vào đợt bằng thao tác "Bổ sung căn hộ mới".
+- Mỗi đợt có hạn nộp (đóng góp: ngày kết thúc đợt). Căn chưa nộp đủ sau hạn được đánh dấu "Quá hạn".
+- Thanh toán ghi người nộp và ghi chú. Giao dịch nhập nhầm được **huỷ kèm lý do** (không xoá) và không còn tính vào số đã thu.

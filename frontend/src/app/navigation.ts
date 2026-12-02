@@ -1,5 +1,5 @@
 import type { FC } from "react";
-import { BarChartSquare02, Building07, CoinsHand, HomeLine, Passport, ReceiptCheck, Users01, UsersPlus } from "@untitledui/icons";
+import { BarChartSquare02, Building07, CoinsHand, HomeLine, Passport, ReceiptCheck, UserCircle, Users01 } from "@untitledui/icons";
 import type { Permission } from "@/features/auth";
 import { COLLECTIONS_PATH, FEES_PATH, REPORTS_PATH } from "@/features/billing";
 import { APARTMENTS_PATH, HOUSEHOLDS_PATH, RESIDENCY_PATH, RESIDENTS_PATH } from "@/features/resident-management";
@@ -50,7 +50,7 @@ export const NAV_GROUPS: AppNavGroup[] = [
             {
                 label: "Nhân khẩu",
                 href: RESIDENTS_PATH,
-                icon: Users01,
+                icon: UserCircle,
                 permission: "residents.manage",
                 description: "Thông tin người dân và biến đổi nhân khẩu.",
             },
@@ -95,7 +95,7 @@ export const NAV_GROUPS: AppNavGroup[] = [
             {
                 label: "Quản trị tài khoản",
                 href: USER_MANAGEMENT_PATH,
-                icon: UsersPlus,
+                icon: Users01,
                 permission: "accounts.manage",
                 description: "Tạo, phân quyền, khoá và xoá tài khoản thành viên BQT.",
             },

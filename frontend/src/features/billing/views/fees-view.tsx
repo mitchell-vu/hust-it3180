@@ -1,30 +1,38 @@
-import { DotsVertical, Pencil01, Plus, ReceiptCheck, SearchLg, Trash01 } from "@untitledui/icons";
-import { ListTableCard } from "@/components/ui/list-table-card";
+import { DotsVertical, Pencil01, Plus, ReceiptCheck, RefreshCw01, SearchLg, Trash01 } from "@untitledui/icons";
 import { AppModal } from "@/components/ui/modals/app-modal";
 import { ConfirmDialog } from "@/components/ui/modals/confirm-dialog";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { StatusView } from "@/components/ui/status-view";
-import { TableEmptyState } from "@/components/ui/table-empty-state";
+import { PaginatedTableCardRoot } from "@/components/ui/table/paginated-table-card-root";
+import { TableEmptyState } from "@/components/ui/table/table-empty-state";
 import { TableCard } from "@/components/untitledui/application/table/table";
 import { Button } from "@/components/untitledui/base/buttons/button";
 import { ButtonUtility } from "@/components/untitledui/base/buttons/button-utility";
 import { Dropdown } from "@/components/untitledui/base/dropdown/dropdown";
 import { Input } from "@/components/untitledui/base/input/input";
-import { FEE_TYPES, type Fee, type FeeType, formatMoney, formatPeriod } from "../models/billing.model";
+import { TextArea } from "@/components/untitledui/base/textarea/textarea";
+import { FEE_TYPES, type Fee, type FeeType, formatDate, formatMoney, formatPeriod } from "../models/billing.model";
 import { useFeesViewModel } from "../viewmodels/use-fees-view-model";
+import { BillingDateField, BillingPeriodField } from "./billing-fields";
 import { BillingSelect } from "./billing-select";
 import { BillingTable } from "./billing-table";
 
 const types = Object.entries(FEE_TYPES).map(([id, label]) => ({ id, label }));
-const columns = ["Tên khoản thu", "Loại khoản thu", "Kỳ thu", "Đơn giá / mức gợi ý", "Số hộ", ""];
+const columns = ["Tên khoản thu", "Loại khoản thu", "Kỳ thu", "Hạn nộp", "Đơn giá / mức gợi ý", "Số căn", ""];
 
-const FeeActions = ({ fee, edit, remove }: { fee: Fee; edit: () => void; remove: () => void }) => (
+const FeeActions = ({ fee, edit, sync, remove }: { fee: Fee; edit: () => void; sync: () => void; remove: () => void }) => (
     <Dropdown.Root>
         <ButtonUtility size="xs" color="tertiary" icon={DotsVertical} tooltip="Thao tác" aria-label={`Thao tác với ${fee.name}`} />
         <Dropdown.Popover className="w-min">
-            <Dropdown.Menu disabledKeys={fee.payments.length ? ["remove"] : []} onAction={(key) => (key === "edit" ? edit() : remove())}>
+            <Dropdown.Menu
+                disabledKeys={fee.payments.length ? ["remove"] : []}
+                onAction={(key) => (key === "edit" ? edit() : key === "sync" ? sync() : remove())}
+            >
                 <Dropdown.Item id="edit" icon={Pencil01}>
                     <span className="whitespace-nowrap">Sửa khoản thu</span>
+                </Dropdown.Item>
+                <Dropdown.Item id="sync" icon={RefreshCw01}>
+                    <span className="whitespace-nowrap">Bổ sung căn hộ mới</span>
                 </Dropdown.Item>
                 <Dropdown.Separator />
                 <Dropdown.Item id="remove" icon={Trash01}>
@@ -53,7 +61,7 @@ export const FeesView = () => {
             {vm.error ? (
                 <StatusView icon={ReceiptCheck} title="Không tải được khoản thu" description={vm.error} actions={<Button onPress={vm.retry}>Thử lại</Button>} />
             ) : (
-                <ListTableCard aria-busy={vm.loading}>
+                <PaginatedTableCardRoot aria-busy={vm.loading} pagination={vm.pagination}>
                     <TableCard.Header
                         title="Danh sách khoản thu"
                         className="md:items-center"
@@ -98,20 +106,26 @@ export const FeesView = () => {
                                 />
                             )
                         }
-                        rows={vm.matches.map((fee) => ({
+                        rows={vm.pageMatches.map((fee) => ({
                             id: fee.id,
                             onAction: () => vm.open("edit", fee),
                             cells: [
                                 fee.name,
                                 FEE_TYPES[fee.type],
                                 formatPeriod(fee.period),
+                                formatDate(fee.dueDate),
                                 formatMoney(fee.rate) + (fee.type === "contribution" ? "" : "/m²"),
                                 fee.charges.length,
-                                <FeeActions fee={fee} edit={() => vm.open("edit", fee)} remove={() => vm.open("remove", fee)} />,
+                                <FeeActions
+                                    fee={fee}
+                                    edit={() => vm.open("edit", fee)}
+                                    sync={() => vm.syncCharges(fee.id)}
+                                    remove={() => vm.open("remove", fee)}
+                                />,
                             ],
                         }))}
                     />
-                </ListTableCard>
+                </PaginatedTableCardRoot>
             )}
             {modal?.type === "edit" && (
                 <AppModal
@@ -120,9 +134,14 @@ export const FeesView = () => {
                     isBusy={busy}
                     icon={ReceiptCheck}
                     size="md"
+                    scrollBody
                     title={modal.fee ? "Sửa khoản thu" : "Tạo khoản thu"}
                     onSubmit={vm.saveDraft}
-                    description={modal.fee?.payments.length ? "Đợt đã phát sinh thanh toán. Bạn có thể cập nhật tên khoản thu." : undefined}
+                    description={
+                        modal.fee?.payments.length
+                            ? "Đợt đã phát sinh thanh toán. Bạn có thể cập nhật tên, hạn nộp và mô tả."
+                            : "Số phải thu được lập cho mọi căn hộ theo diện tích; đóng góp tự nguyện không bắt buộc."
+                    }
                     footer={
                         <>
                             <Button color="secondary" onPress={vm.close} isDisabled={busy}>
@@ -151,16 +170,7 @@ export const FeesView = () => {
                         error={errors.type}
                         onChange={(type) => vm.change({ type: type as FeeType })}
                     />
-                    <Input
-                        label="Kỳ thu"
-                        placeholder="mm/yyyy"
-                        isRequired
-                        isDisabled={locked}
-                        isInvalid={!!errors.period}
-                        hint={errors.period}
-                        value={formatPeriod(draft.period)}
-                        onChange={(value) => vm.change({ period: value.split("/").reverse().join("-") })}
-                    />
+                    <BillingPeriodField value={draft.period} disabled={locked} error={errors.period} onChange={(period) => vm.change({ period })} />
                     <Input
                         label={draft.type === "contribution" ? "Mức gợi ý (đ/hộ)" : "Đơn giá (đ/m²)"}
                         inputMode="numeric"
@@ -170,6 +180,22 @@ export const FeesView = () => {
                         hint={errors.rate}
                         value={draft.rate}
                         onChange={(rate) => vm.change({ rate })}
+                    />
+                    <BillingDateField
+                        label={draft.type === "contribution" ? "Kết thúc đợt" : "Hạn nộp"}
+                        value={draft.dueDate}
+                        disabled={busy}
+                        error={errors.dueDate}
+                        onChange={(dueDate) => vm.change({ dueDate })}
+                    />
+                    <TextArea
+                        label="Mô tả"
+                        rows={3}
+                        isDisabled={busy}
+                        isInvalid={!!errors.description}
+                        hint={errors.description}
+                        value={draft.description}
+                        onChange={(description) => vm.change({ description })}
                     />
                 </AppModal>
             )}

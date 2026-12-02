@@ -1,5 +1,16 @@
 import { AppError, ValidationError } from "@/core/errors";
-import { type Apartment, type Household, RESIDENT_STATUSES, type ResidenceSnapshot, type Resident, STAY_TYPES, type Stay } from "./residence.model";
+import { emailError, optionalPhoneError } from "@/core/validation";
+import {
+    APARTMENT_STATUSES,
+    type Apartment,
+    GENDERS,
+    type Household,
+    RESIDENT_STATUSES,
+    type ResidenceSnapshot,
+    type Resident,
+    STAY_TYPES,
+    type Stay,
+} from "./residence.model";
 
 export const validateApartment = (record: Apartment, data: ResidenceSnapshot) => {
     const errors: Partial<Record<keyof Apartment, string>> = {};
@@ -12,6 +23,10 @@ export const validateApartment = (record: Apartment, data: ResidenceSnapshot) =>
     if (!/^\d+(\.\d+)?$/.test(record.area) || !Number.isFinite(Number(record.area)) || Number(record.area) <= 0) {
         errors.area = "Nhập diện tích lớn hơn 0.";
     }
+    if (!Object.hasOwn(APARTMENT_STATUSES, record.status)) errors.status = "Chọn tình trạng căn hộ.";
+    const phone = optionalPhoneError(record.ownerPhone);
+    if (phone) errors.ownerPhone = phone;
+    if (record.status !== "vacant" && !record.owner) errors.owner = "Nhập chủ sở hữu của căn hộ đang sử dụng.";
     if (Object.keys(errors).length) throw new ValidationError(errors);
 };
 
@@ -41,6 +56,10 @@ export const validateResident = (record: Resident, data: ResidenceSnapshot) => {
         errors.birthDate = "Nhập ngày sinh hợp lệ.";
     if (!data.households.some((item) => item.id === record.householdId)) errors.householdId = "Chọn hộ khẩu.";
     if (!Object.hasOwn(RESIDENT_STATUSES, record.status)) errors.status = "Chọn trạng thái cư trú.";
+    if (!Object.hasOwn(GENDERS, record.gender)) errors.gender = "Chọn giới tính.";
+    const phone = optionalPhoneError(record.phone);
+    if (phone) errors.phone = phone;
+    if (record.email && emailError(record.email)) errors.email = "Email không hợp lệ.";
     if (record.identity && !/^(\d{9}|\d{12})$/.test(record.identity)) errors.identity = "Nhập 9 hoặc 12 chữ số.";
     else if (record.identity && data.residents.some((item) => item.id !== record.id && item.identity === record.identity)) {
         errors.identity = "Số CCCD/CMND đã được sử dụng.";
@@ -75,12 +94,20 @@ const isCalendarDate = (value: string) => {
 
 export const validateStay = (record: Stay, data: ResidenceSnapshot) => {
     const errors: Partial<Record<keyof Stay, string>> = {};
-    if (!data.residents.some((item) => item.id === record.residentId)) errors.residentId = "Chọn nhân khẩu.";
+    if (record.residentId) {
+        if (!data.residents.some((item) => item.id === record.residentId)) errors.residentId = "Chọn nhân khẩu.";
+    } else if (record.type !== "temporary") {
+        errors.residentId = "Chọn nhân khẩu tạm vắng.";
+    } else {
+        if (!record.guestName) errors.guestName = "Nhập họ tên người tạm trú, hoặc chọn nhân khẩu có sẵn.";
+        if (record.guestIdentity && !/^(\d{9}|\d{12})$/.test(record.guestIdentity)) errors.guestIdentity = "Nhập 9 hoặc 12 chữ số.";
+    }
     if (!Object.hasOwn(STAY_TYPES, record.type)) errors.type = "Chọn loại đăng ký.";
     if (!isCalendarDate(record.start)) errors.start = "Nhập ngày bắt đầu hợp lệ.";
     if (!isCalendarDate(record.end) || record.end < record.start) errors.end = "Ngày kết thúc phải từ ngày bắt đầu trở đi.";
     else if (
         !errors.start &&
+        record.residentId &&
         data.stays.some((item) => item.id !== record.id && item.residentId === record.residentId && item.start <= record.end && item.end >= record.start)
     ) {
         errors.end = "Thời gian trùng với một đăng ký của nhân khẩu này.";

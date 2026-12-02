@@ -1,10 +1,10 @@
 import { Building07, DotsVertical, HomeLine, Passport, Pencil01, Plus, SearchLg, Trash01, Users01 } from "@untitledui/icons";
-import { ListTableCard } from "@/components/ui/list-table-card";
 import { ConfirmDialog } from "@/components/ui/modals/confirm-dialog";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton/skeleton";
 import { StatusView } from "@/components/ui/status-view";
-import { TableEmptyState } from "@/components/ui/table-empty-state";
+import { PaginatedTableCardRoot } from "@/components/ui/table/paginated-table-card-root";
+import { TableEmptyState } from "@/components/ui/table/table-empty-state";
 import { Table, TableCard } from "@/components/untitledui/application/table/table";
 import { Button } from "@/components/untitledui/base/buttons/button";
 import { ButtonUtility } from "@/components/untitledui/base/buttons/button-utility";
@@ -26,6 +26,23 @@ import { ResidenceContext } from "./residence-context";
 import { ResidenceEditorModal } from "./residence-editor-modal";
 
 const SKELETON_ROWS = ["loading-1", "loading-2", "loading-3", "loading-4", "loading-5"];
+
+/** Mã, ngày, số: không xuống dòng giữa chừng (ví dụ "HK-001"). Tên và địa chỉ vẫn được xuống dòng. */
+const NOWRAP_KEYS = new Set([
+    "code",
+    "apartmentId",
+    "householdId",
+    "floor",
+    "area",
+    "birthDate",
+    "gender",
+    "identity",
+    "phone",
+    "status",
+    "type",
+    "start",
+    "end",
+]);
 
 const icons = { apartments: Building07, households: HomeLine, residents: Users01, stays: Passport };
 
@@ -64,7 +81,7 @@ const ResidenceView = <K extends ResidenceKind>({ kind, definition }: { kind: K;
                     }
                 />
             ) : (
-                <ListTableCard aria-busy={vm.load.loading}>
+                <PaginatedTableCardRoot aria-busy={vm.load.loading} pagination={vm.pagination}>
                     <TableCard.Header
                         title={`Danh sách ${singular}`}
                         className="md:items-center"
@@ -86,13 +103,16 @@ const ResidenceView = <K extends ResidenceKind>({ kind, definition }: { kind: K;
                             {columns.map((field, index) => (
                                 <Table.Head key={field.key} id={field.key} label={field.label} isRowHeader={index === 0} />
                             ))}
+                            {definition.extraColumns?.map((column) => (
+                                <Table.Head key={column.id} id={column.id} label={column.label} />
+                            ))}
                             <Table.Head id="actions" aria-label="Thao tác" />
                         </Table.Header>
                         {vm.load.loading ? (
-                            <ResidenceTableSkeleton columns={columns.map(({ key }) => key)} />
+                            <ResidenceTableSkeleton columns={[...columns.map(({ key }) => key), ...(definition.extraColumns?.map(({ id }) => id) ?? [])]} />
                         ) : (
                             <Table.Body
-                                items={vm.records}
+                                items={vm.pageRecords}
                                 renderEmptyState={() =>
                                     vm.search.trim() ? (
                                         <TableEmptyState
@@ -123,7 +143,12 @@ const ResidenceView = <K extends ResidenceKind>({ kind, definition }: { kind: K;
                                 {(record) => (
                                     <Table.Row id={record.id} onAction={() => vm.openEdit(record)} className="cursor-pointer">
                                         {columns.map((field) => (
-                                            <Table.Cell key={field.key}>{displayField(field, record, vm.data) || "—"}</Table.Cell>
+                                            <Table.Cell key={field.key} className={NOWRAP_KEYS.has(field.key) ? "whitespace-nowrap" : undefined}>
+                                                {displayField(field, record, vm.data) || "—"}
+                                            </Table.Cell>
+                                        ))}
+                                        {definition.extraColumns?.map((column) => (
+                                            <Table.Cell key={column.id}>{column.display(record, vm.data)}</Table.Cell>
                                         ))}
                                         <Table.Cell className="px-4">
                                             <ResidenceRowActions
@@ -138,7 +163,7 @@ const ResidenceView = <K extends ResidenceKind>({ kind, definition }: { kind: K;
                             </Table.Body>
                         )}
                     </Table>
-                </ListTableCard>
+                </PaginatedTableCardRoot>
             )}
             {dialog?.type === "edit" && (
                 <ResidenceEditorModal

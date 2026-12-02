@@ -3,10 +3,20 @@ import type { ResidenceSnapshot } from "@/features/resident-management";
 import { MOCK_FEE_CAMPAIGNS } from "@/mocks/mock-billing-data";
 import { simulateLatency } from "@/mocks/mock-database";
 import { createMockResidenceData } from "@/mocks/mock-residence-data";
-import { type Fee, type FeeDraft, createCharges, validateFee, validatePayment } from "../models/billing.model";
+import {
+    type Fee,
+    type FeeDraft,
+    type PaymentDraft,
+    createCharges,
+    recalculateCharges,
+    validateFee,
+    validatePayment,
+    validateVoidReason,
+} from "../models/billing.model";
 import type { BillingRepository } from "./billing.repository";
 
-const STORAGE_KEY = "bluemoon.mock-db.billing";
+/** v2: khoản thu tính theo căn hộ (v1 tính theo hộ khẩu), nên không đọc lại dữ liệu cũ. */
+const STORAGE_KEY = "bluemoon.mock-db.billing.v2";
 
 export class MockBillingRepository implements BillingRepository {
     private readonly loadResidence: () => Promise<ResidenceSnapshot>;
@@ -26,22 +36,15 @@ export class MockBillingRepository implements BillingRepository {
             const values = validateFee(draft, fees, id);
             if (!id && residence) {
                 const charges = createCharges(values.type, values.rate, residence);
-                if (!charges.length) throw new AppError("Cần có hộ khẩu trước khi lập đợt thu.");
+                if (!charges.length) throw new AppError("Cần có căn hộ trước khi lập đợt thu.");
                 return [{ ...values, id: crypto.randomUUID(), charges, payments: [] }, ...fees];
             }
 
             const fee = this.find(fees, id);
             if (fee.payments.length && (fee.rate !== values.rate || fee.type !== values.type || fee.period !== values.period)) {
-                throw new AppError("Đợt đã phát sinh thanh toán. Chỉ có thể sửa tên khoản thu.");
+                throw new AppError("Đợt đã phát sinh thanh toán. Chỉ có thể sửa tên, hạn nộp và mô tả.");
             }
-            const charges =
-                fee.rate === values.rate && fee.type === values.type
-                    ? fee.charges
-                    : fee.charges.map((charge) => {
-                          const due = values.type === "contribution" ? 0 : Math.round(charge.area * values.rate);
-                          if (!Number.isSafeInteger(due) || (values.type !== "contribution" && due <= 0)) throw new AppError("Số tiền phải thu không hợp lệ.");
-                          return { ...charge, due };
-                      });
+            const charges = fee.rate === values.rate && fee.type === values.type ? fee.charges : recalculateCharges(fee.charges, values.type, values.rate);
             return fees.map((item) => (item.id === id ? { ...fee, ...values, charges } : item));
         });
     }
@@ -53,12 +56,36 @@ export class MockBillingRepository implements BillingRepository {
         });
     }
 
-    async collect(feeId: string, householdId: string, input: string) {
+    async syncCharges(id: string) {
+        const residence = await this.loadResidence();
+        let added = 0;
+        const fees = await this.update((fees) => {
+            const fee = this.find(fees, id);
+            const extra = createCharges(fee.type, fee.rate, residence, new Set(fee.charges.map((charge) => charge.apartmentId)));
+            added = extra.length;
+            return added ? fees.map((item) => (item.id === id ? { ...fee, charges: [...fee.charges, ...extra] } : item)) : fees;
+        });
+        return { fees, added };
+    }
+
+    async collect(feeId: string, apartmentId: string, draft: PaymentDraft) {
         return this.update((fees) => {
             const fee = this.find(fees, feeId);
-            const amount = validatePayment(fee, householdId, input);
-            const payment = { id: crypto.randomUUID(), householdId, amount, at: new Date().toISOString() };
+            const values = validatePayment(fee, apartmentId, draft);
+            const payment = { id: crypto.randomUUID(), apartmentId, ...values, at: new Date().toISOString() };
             return fees.map((item) => (item.id === feeId ? { ...fee, payments: [...fee.payments, payment] } : item));
+        });
+    }
+
+    async voidPayment(feeId: string, paymentId: string, input: string) {
+        return this.update((fees) => {
+            const reason = validateVoidReason(input);
+            const fee = this.find(fees, feeId);
+            const payment = fee.payments.find((item) => item.id === paymentId);
+            if (!payment) throw new AppError("Giao dịch không còn tồn tại.");
+            if (payment.voided) throw new AppError("Giao dịch đã được huỷ trước đó.");
+            const payments = fee.payments.map((item) => (item.id === paymentId ? { ...item, voided: { at: new Date().toISOString(), reason } } : item));
+            return fees.map((item) => (item.id === feeId ? { ...fee, payments } : item));
         });
     }
 

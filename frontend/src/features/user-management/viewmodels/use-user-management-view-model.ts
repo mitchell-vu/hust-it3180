@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { SortDescriptor } from "react-aria-components";
 import { getErrorMessage } from "@/core/errors";
 import { toast } from "@/core/toast";
+import { usePagination } from "@/core/use-pagination";
 import { ROLE_LABELS, useAuthSession } from "@/features/auth";
 import { EMPTY_FILTER, type UserAccount, type UserFilter, UserNotFoundError } from "../models/user.model";
 import { userRepository } from "../user-management.container";
@@ -65,6 +66,7 @@ export const useUserManagementViewModel = () => {
             return result * direction;
         });
     }, [users, sortDescriptor]);
+    const page = usePagination(sortedUsers);
 
     const openDialog = (next: UserDialog) => {
         setDialog(next);
@@ -108,6 +110,8 @@ export const useUserManagementViewModel = () => {
     return {
         currentUserId: currentUser?.id,
         users: sortedUsers,
+        pageUsers: page.items,
+        pagination: page.pagination,
         isLoading,
         loadError,
         filter,

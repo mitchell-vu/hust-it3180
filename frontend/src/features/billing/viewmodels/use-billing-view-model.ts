@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { ValidationError, getErrorMessage } from "@/core/errors";
 import { toast } from "@/core/toast";
 import { billingRepository } from "../billing.container";
-import type { Fee } from "../models/billing.model";
+import type { Fee, FeeDraft, PaymentDraft } from "../models/billing.model";
 
 export const useBillingViewModel = () => {
     const [fees, setFees] = useState<Fee[]>([]);
@@ -32,13 +32,14 @@ export const useBillingViewModel = () => {
         };
     }, [attempt]);
 
-    const commit = async (action: () => Promise<Fee[]>, message: string) => {
+    const commit = async (action: () => Promise<Fee[]>, message: string | ((fees: Fee[]) => string)) => {
         if (busy) return false;
         setBusy(true);
         setErrors({});
         try {
-            setFees(await action());
-            toast.add({ type: "success", title: message });
+            const next = await action();
+            setFees(next);
+            toast.add({ type: "success", title: typeof message === "string" ? message : message(next) });
             return true;
         } catch (reason) {
             if (reason instanceof ValidationError) setErrors(reason.fieldErrors);
@@ -61,9 +62,22 @@ export const useBillingViewModel = () => {
             setLoading(true);
             setAttempt((current) => current + 1);
         },
-        save: (draft: Parameters<typeof billingRepository.save>[0], id?: string) => commit(() => billingRepository.save(draft, id), "Đã lưu khoản thu"),
+        save: (draft: FeeDraft, id?: string) => commit(() => billingRepository.save(draft, id), "Đã lưu khoản thu"),
         remove: (id: string) => commit(() => billingRepository.remove(id), "Đã xóa khoản thu"),
-        collect: (feeId: string, householdId: string, amount: string) =>
-            commit(() => billingRepository.collect(feeId, householdId, amount.trim()), "Đã ghi nhận thanh toán"),
+        syncCharges: (id: string) => {
+            let added = 0;
+            return commit(
+                () =>
+                    billingRepository.syncCharges(id).then((result) => {
+                        added = result.added;
+                        return result.fees;
+                    }),
+                () => (added ? `Đã bổ sung ${added} căn hộ vào đợt thu` : "Đợt thu đã có đủ các căn hộ"),
+            );
+        },
+        collect: (feeId: string, apartmentId: string, draft: PaymentDraft) =>
+            commit(() => billingRepository.collect(feeId, apartmentId, draft), "Đã ghi nhận thanh toán"),
+        voidPayment: (feeId: string, paymentId: string, reason: string) =>
+            commit(() => billingRepository.voidPayment(feeId, paymentId, reason), "Đã huỷ giao dịch"),
     };
 };
