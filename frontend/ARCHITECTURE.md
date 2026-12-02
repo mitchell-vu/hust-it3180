@@ -64,7 +64,7 @@ await toast.promise(save(), { loading: "Đang lưu...", success: "Đã lưu", er
 | --------------------- | ---------------------------------------------------------------------------------------- | ----------------------------- |
 | `auth`                | Đăng nhập, quên mật khẩu, phiên, phân quyền                                              | Tất cả                        |
 | `account`             | Tài khoản của tôi: sửa thông tin, đổi mật khẩu                                           | Tất cả người đã đăng nhập     |
-| `resident-management` | Căn hộ, hộ khẩu, nhân khẩu, tạm trú / tạm vắng                                           | `residents.manage`            |
+| `resident-management` | Căn hộ, hộ khẩu, nhân khẩu, tạm trú / tạm vắng, phương tiện                              | `residents.manage`            |
 | `billing`             | Khoản thu, thu phí theo căn hộ, thống kê (theo khoản, công nợ, bảng kê căn hộ, xuất CSV) | `fees.manage`, `reports.view` |
 | `user-management`     | Quản trị tài khoản: tạo, phân quyền, khoá, xoá                                           | Admin (`accounts.manage`)     |
 
@@ -135,4 +135,6 @@ Tạo bằng `npm run db:seed` ở backend: `admin@bluemoon.vn` / `Admin@123`, `
 - Diện tích, mã hộ khẩu và chủ sở hữu được chụp tại lúc lập đợt. Căn hộ thêm sau đó được đưa vào đợt bằng thao tác "Bổ sung căn hộ mới".
 - Mỗi đợt có hạn nộp (đóng góp: ngày kết thúc đợt). Căn chưa nộp đủ sau hạn được đánh dấu "Quá hạn".
 - Thanh toán ghi người nộp và ghi chú. Giao dịch nhập nhầm được **huỷ kèm lý do** (không xoá) và không còn tính vào số đã thu.
-- Dữ liệu mẫu (6 đợt thu, vài giao dịch, một giao dịch đã huỷ) nạp bằng `npm run db:seed` ở backend.
+- **Phí gửi xe (V2):** căn cứ màn "Phương tiện" (Dân cư). Mỗi đợt chỉ lập dòng phải thu cho căn có xe gửi trong kỳ, tính **tròn tháng**: xe bắt đầu gửi trước cuối tháng và chưa ngừng gửi trước đầu tháng. Số phải thu = số xe máy × đơn giá xe máy + số ô tô × đơn giá ô tô. Đơn giá cấu hình ở nút "Đơn giá gửi xe" (mặc định 70.000 / 1.200.000 đ, `GET/PUT /settings/parking-rates`); mỗi đợt lưu lại đơn giá lúc lập. Backend tính danh sách xe tính phí, FE chỉ hiển thị.
+- Phương tiện không bị xoá khi ngừng gửi: nhập "Ngày ngừng gửi" để giữ lịch sử tính phí.
+- Dữ liệu mẫu (các đợt thu, phương tiện, vài giao dịch, một giao dịch đã huỷ) nạp bằng `npm run db:seed` ở backend.

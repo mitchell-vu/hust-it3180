@@ -10,6 +10,8 @@ import {
     type Resident,
     STAY_TYPES,
     type Stay,
+    VEHICLE_TYPES,
+    type Vehicle,
 } from "./residence.model";
 
 export const validateApartment = (record: Apartment, data: ResidenceSnapshot) => {
@@ -76,6 +78,7 @@ export const validateResident = (record: Resident, data: ResidenceSnapshot) => {
 
 export const assertApartmentRemovable = (id: string, data: ResidenceSnapshot) => {
     if (data.households.some((item) => item.apartmentId === id)) throw new AppError("Căn hộ đang có hộ khẩu liên kết.");
+    if (data.vehicles.some((item) => item.apartmentId === id)) throw new AppError("Căn hộ đang có phương tiện đăng ký.");
 };
 
 export const assertHouseholdRemovable = (id: string, data: ResidenceSnapshot) => {
@@ -113,5 +116,28 @@ export const validateStay = (record: Stay, data: ResidenceSnapshot) => {
         errors.end = "Thời gian trùng với một đăng ký của nhân khẩu này.";
     }
     if (!record.address) errors.address = "Nhập địa chỉ.";
+    if (Object.keys(errors).length) throw new ValidationError(errors);
+};
+
+/** Chuẩn hoá biển số để so trùng: bỏ khoảng trắng, dấu chấm, gạch ngang; viết hoa. */
+export const normalizePlate = (plate: string) => plate.toUpperCase().replace(/[\s.-]/g, "");
+
+/** Biển số Việt Nam, ví dụ 29A-123.45, 30H-1234, 29B1-234.56. */
+const PLATE_PATTERN = /^\d{2}[A-Z]{1,2}\d{0,2}\d{4,5}$/;
+
+export const validateVehicle = (record: Vehicle, data: ResidenceSnapshot) => {
+    const errors: Partial<Record<keyof Vehicle, string>> = {};
+    const plate = normalizePlate(record.plate);
+    if (!plate) errors.plate = "Nhập biển số.";
+    else if (!PLATE_PATTERN.test(plate)) errors.plate = "Biển số không hợp lệ (ví dụ 29A-123.45).";
+    else if (data.vehicles.some((item) => item.id !== record.id && !item.end && !record.end && normalizePlate(item.plate) === plate)) {
+        errors.plate = "Biển số đang được đăng ký gửi.";
+    }
+    if (!Object.hasOwn(VEHICLE_TYPES, record.type)) errors.type = "Chọn loại phương tiện.";
+    if (!data.apartments.some((item) => item.id === record.apartmentId)) errors.apartmentId = "Chọn căn hộ.";
+    if (!isCalendarDate(record.start)) errors.start = "Nhập ngày bắt đầu gửi hợp lệ.";
+    if (record.end && (!isCalendarDate(record.end) || (!errors.start && record.end < record.start))) {
+        errors.end = "Ngày ngừng gửi phải từ ngày bắt đầu trở đi.";
+    }
     if (Object.keys(errors).length) throw new ValidationError(errors);
 };

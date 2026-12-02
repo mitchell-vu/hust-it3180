@@ -2,7 +2,7 @@ import type { ResidenceDraft, ResidenceHistoryEntry, ResidenceKind, ResidenceRec
 
 /**
  * Hồ sơ dân cư (backend NestJS):
- *   GET    /apartments | /households | /residents | /stays   → list (tải hết các trang)
+ *   GET    /apartments | /households | /residents | /stays | /vehicles → list (tải hết các trang)
  *   POST   /<kind>          → save (không có id)
  *   PATCH  /<kind>/:id      → save (có id)
  *   DELETE /<kind>/:id      → remove

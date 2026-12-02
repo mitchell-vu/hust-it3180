@@ -12,6 +12,7 @@ import type {
     ResidenceSnapshot,
     Resident,
     Stay,
+    Vehicle,
 } from "../models/residence.model";
 import type { ResidenceRepository } from "./residence.repository";
 
@@ -57,6 +58,16 @@ interface StayDto {
     endDate: string;
     address: string;
     reason: string | null;
+}
+
+interface VehicleDto {
+    id: string;
+    plate: string;
+    type: Vehicle["type"];
+    apartmentId: string;
+    ownerName: string | null;
+    startDate: string;
+    endDate: string | null;
 }
 
 interface ResidenceChangeDto {
@@ -110,6 +121,16 @@ const toStay = (dto: StayDto): Stay => ({
     reason: text(dto.reason),
 });
 
+const toVehicle = (dto: VehicleDto): Vehicle => ({
+    id: dto.id,
+    plate: dto.plate,
+    type: dto.type,
+    apartmentId: dto.apartmentId,
+    owner: text(dto.ownerName),
+    start: dto.startDate,
+    end: text(dto.endDate),
+});
+
 /** Mỗi loại hồ sơ: đường dẫn API, đổi DTO → model, model → body, và tên trường lỗi API → trường form. */
 const resources = {
     apartments: {
@@ -158,6 +179,20 @@ const resources = {
         }),
         fields: { startDate: "start", endDate: "end" },
     },
+    vehicles: {
+        path: "/vehicles",
+        query: {},
+        toRecord: toVehicle,
+        toBody: ({ plate, type, apartmentId, owner, start, end }: ResidenceDraft<"vehicles">) => ({
+            plate,
+            type,
+            apartmentId,
+            ownerName: owner,
+            startDate: start,
+            endDate: end || null,
+        }),
+        fields: { ownerName: "owner", startDate: "start", endDate: "end" },
+    },
 } as const;
 
 type Resource<K extends ResidenceKind> = {
@@ -183,13 +218,14 @@ const toChange = ({ kind, before, after }: ResidenceChangeDto): ResidenceChange 
 
 export class ApiResidenceRepository implements ResidenceRepository {
     async list(): Promise<ResidenceSnapshot> {
-        const [apartments, households, residents, stays] = await Promise.all([
+        const [apartments, households, residents, stays, vehicles] = await Promise.all([
             listAll("apartments"),
             listAll("households"),
             listAll("residents"),
             listAll("stays"),
+            listAll("vehicles"),
         ]);
-        return { apartments, households, residents, stays };
+        return { apartments, households, residents, stays, vehicles };
     }
 
     async save<K extends ResidenceKind>(kind: K, draft: ResidenceDraft<K>, id?: string): Promise<ResidenceRecord<K>> {

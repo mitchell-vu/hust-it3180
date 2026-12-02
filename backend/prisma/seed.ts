@@ -450,7 +450,7 @@ interface SeedPayment {
 
 const fees: {
   name: string;
-  type: 'service' | 'management' | 'contribution';
+  type: 'service' | 'management' | 'contribution' | 'parking';
   period: string;
   rate: number;
   dueDate: string;
@@ -489,6 +489,30 @@ const fees: {
         amount: 450000,
         at: '2026-11-14T03:00:00Z',
         payer: 'Vũ Quốc Bảo',
+      },
+    ],
+  },
+  {
+    name: 'Phí gửi xe tháng 11',
+    type: 'parking',
+    period: '2026-11',
+    rate: 0,
+    dueDate: '2026-12-15',
+    description:
+      'Xe máy 70.000 đ/tháng, ô tô 1.200.000 đ/tháng theo phương tiện đăng ký.',
+    payments: [
+      {
+        apartmentCode: '0601',
+        amount: 1270000,
+        at: '2026-11-11T02:30:00Z',
+        payer: 'Nguyễn Minh An',
+      },
+      {
+        apartmentCode: '1102',
+        amount: 600000,
+        at: '2026-11-15T03:00:00Z',
+        payer: 'Phạm Thu Hà',
+        note: 'Nộp trước phí ô tô một phần',
       },
     ],
   },
@@ -577,6 +601,135 @@ const fees: {
   },
 ];
 
+/* ---------- Phương tiện ---------- */
+
+const PARKING_RATES = { motorbike: 70000, car: 1200000 };
+
+const vehicles: {
+  plate: string;
+  type: 'motorbike' | 'car';
+  apartmentCode: string;
+  owner: string;
+  start: string;
+  end?: string;
+}[] = [
+  {
+    plate: '29B1-234.56',
+    type: 'motorbike',
+    apartmentCode: '0601',
+    owner: 'Nguyễn Minh An',
+    start: '2025-03-01',
+  },
+  {
+    plate: '30H-123.45',
+    type: 'car',
+    apartmentCode: '0601',
+    owner: 'Nguyễn Minh An',
+    start: '2025-03-01',
+  },
+  {
+    plate: '29C1-456.78',
+    type: 'motorbike',
+    apartmentCode: '0802',
+    owner: 'Trần Mỹ Linh',
+    start: '2025-06-10',
+  },
+  {
+    plate: '29D1-111.22',
+    type: 'motorbike',
+    apartmentCode: '0904',
+    owner: 'Lê Hoàng Nam',
+    start: '2024-11-01',
+  },
+  {
+    plate: '29D1-333.44',
+    type: 'motorbike',
+    apartmentCode: '0904',
+    owner: 'Lê Hải Yến',
+    start: '2026-11-20',
+  },
+  {
+    plate: '30G-678.90',
+    type: 'car',
+    apartmentCode: '1102',
+    owner: 'Phạm Thu Hà',
+    start: '2025-01-15',
+  },
+  {
+    plate: '29E1-555.66',
+    type: 'motorbike',
+    apartmentCode: '1102',
+    owner: 'Ngô Thành Đạt',
+    start: '2025-01-15',
+  },
+  {
+    plate: '29F1-777.88',
+    type: 'motorbike',
+    apartmentCode: '1401',
+    owner: 'Vũ Quốc Bảo',
+    start: '2024-08-01',
+    end: '2026-10-31',
+  },
+  {
+    plate: '30K-246.80',
+    type: 'car',
+    apartmentCode: '1802',
+    owner: 'Bùi Đức Long',
+    start: '2025-09-05',
+  },
+  {
+    plate: '29G1-999.00',
+    type: 'motorbike',
+    apartmentCode: '1203',
+    owner: 'Hoàng Văn Tùng',
+    start: '2026-11-01',
+  },
+];
+
+/** Chỉ nạp khi chưa có phương tiện nào. Đơn giá gửi xe mặc định nếu chưa cấu hình. */
+async function seedVehicles() {
+  await prisma.parkingRate.upsert({
+    where: { id: 1 },
+    create: { id: 1, ...PARKING_RATES },
+    update: {},
+  });
+  if ((await prisma.vehicle.count()) > 0) return 0;
+  for (const { apartmentCode, owner, start, end, plate, type } of vehicles) {
+    const apartment = await prisma.apartment.findUniqueOrThrow({
+      where: { code: apartmentCode },
+    });
+    await prisma.vehicle.create({
+      data: {
+        plate,
+        plateKey: plate.toUpperCase().replace(/[\s.-]/g, ''),
+        type,
+        apartmentId: apartment.id,
+        ownerName: owner,
+        startDate: day(start),
+        endDate: end ? day(end) : null,
+      },
+    });
+  }
+  return vehicles.length;
+}
+
+/** Phí gửi xe tháng: căn có xe gửi trong kỳ (tròn tháng), số xe × đơn giá. Giống FeesService. */
+const parkingCount = (apartmentCode: string, period: string) => {
+  const [year, month] = period.split('-').map(Number);
+  const first = day(`${period}-01`);
+  const last = new Date(Date.UTC(year!, month!, 0));
+  const parked = vehicles.filter(
+    (vehicle) =>
+      vehicle.apartmentCode === apartmentCode &&
+      day(vehicle.start) <= last &&
+      (!vehicle.end || day(vehicle.end) >= first),
+  );
+  return {
+    motorbike: parked.filter((vehicle) => vehicle.type === 'motorbike').length,
+    car: parked.filter((vehicle) => vehicle.type === 'car').length,
+  };
+};
+
 /** Chỉ nạp khi chưa có đợt thu nào. Số phải thu = m² × đơn giá (làm tròn), giống FeesService. */
 async function seedFees() {
   if ((await prisma.fee.count()) > 0) return 0;
@@ -589,16 +742,26 @@ async function seedFees() {
     },
   });
   for (const { payments, dueDate, description, ...fee } of fees) {
+    const parking = fee.type === 'parking';
     const created = await prisma.fee.create({
       data: {
         ...fee,
         dueDate: day(dueDate),
         description: description ?? null,
         createdById: admin.id,
+        ...(parking && {
+          parkingMotorbikeRate: PARKING_RATES.motorbike,
+          parkingCarRate: PARKING_RATES.car,
+        }),
       },
     });
     const chargeIds = new Map<string, string>();
     for (const apartment of apartmentRows) {
+      // Phí gửi xe: chỉ căn có xe gửi trong kỳ.
+      const count = parking
+        ? parkingCount(apartment.code, fee.period)
+        : undefined;
+      if (count && !count.motorbike && !count.car) continue;
       const charge = await prisma.feeCharge.create({
         data: {
           feeId: created.id,
@@ -607,10 +770,16 @@ async function seedFees() {
           householdCode: apartment.households[0]?.code ?? null,
           ownerName: apartment.ownerName,
           area: apartment.area,
-          due:
-            fee.type === 'contribution'
+          due: count
+            ? count.motorbike * PARKING_RATES.motorbike +
+              count.car * PARKING_RATES.car
+            : fee.type === 'contribution'
               ? 0
               : Math.round(apartment.area.toNumber() * fee.rate),
+          ...(count && {
+            motorbikeCount: count.motorbike,
+            carCount: count.car,
+          }),
         },
       });
       chargeIds.set(apartment.code, charge.id);
@@ -653,9 +822,10 @@ async function main() {
     });
   }
   const stayCount = await seedResidence();
+  const vehicleCount = await seedVehicles();
   const feeCount = await seedFees();
   console.log(
-    `Seeded ${users.length} users, ${apartments.length} apartments, ${households.length} households (new ones only), ${stayCount} stays, ${feeCount} fees.`,
+    `Seeded ${users.length} users, ${apartments.length} apartments, ${households.length} households (new ones only), ${stayCount} stays, ${vehicleCount} vehicles, ${feeCount} fees.`,
   );
 }
 

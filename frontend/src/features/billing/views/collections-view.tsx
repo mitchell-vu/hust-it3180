@@ -9,7 +9,7 @@ import { TableCard } from "@/components/untitledui/application/table/table";
 import { BadgeWithDot } from "@/components/untitledui/base/badges/badges";
 import { Button } from "@/components/untitledui/base/buttons/button";
 import { Input } from "@/components/untitledui/base/input/input";
-import { type Fee, formatDate, formatMoney, formatPeriod, getRowStatus } from "../models/billing.model";
+import { type Fee, describeVehicles, formatDate, formatMoney, formatPeriod, getRowStatus } from "../models/billing.model";
 import { useFeeLedgerViewModel } from "../viewmodels/use-fee-ledger-view-model";
 import { BillingSelect } from "./billing-select";
 import { BillingTable } from "./billing-table";
@@ -21,6 +21,7 @@ const statuses = [
     { id: "overdue", label: "Quá hạn" },
 ];
 const columns = ["Căn hộ", "Hộ khẩu", "Phải thu", "Đã thu", "Còn lại", "Trạng thái", ""];
+const parkingColumns = ["Căn hộ", "Hộ khẩu", "Phương tiện", "Phải thu", "Đã thu", "Còn lại", "Trạng thái", ""];
 const paymentDate = new Intl.DateTimeFormat("vi-VN", { dateStyle: "short", timeStyle: "short", timeZone: "Asia/Ho_Chi_Minh" });
 
 const FeeTotals = ({ fee }: { fee: Fee }) => {
@@ -81,7 +82,7 @@ export const CollectionsView = () => {
                         <TableCard.Header title="Danh sách căn hộ theo đợt thu" badge={vm.loading ? undefined : String(vm.rows.length)} />
                         <BillingTable
                             title="Danh sách căn hộ theo đợt thu"
-                            columns={columns}
+                            columns={fee?.type === "parking" ? parkingColumns : columns}
                             loading={vm.loading}
                             empty={
                                 fee ? (
@@ -106,6 +107,7 @@ export const CollectionsView = () => {
                                     cells: [
                                         item.apartmentCode,
                                         item.householdCode || "—",
+                                        ...(fee?.type === "parking" ? [describeVehicles(item.vehicles)] : []),
                                         isContribution ? "—" : formatMoney(item.due),
                                         formatMoney(item.paid),
                                         isContribution ? "—" : formatMoney(item.remaining),

@@ -92,6 +92,7 @@ export const httpClient = {
     get: async <T>(path: string, query?: Record<string, QueryValue>) => (await apiClient.get<T>(path, { params: cleanParams(query) })).data,
     post: async <T = void>(path: string, body?: unknown, config?: Pick<AxiosRequestConfig, "skipAuth">) => (await apiClient.post<T>(path, body, config)).data,
     patch: async <T>(path: string, body: unknown) => (await apiClient.patch<T>(path, body)).data,
+    put: async <T>(path: string, body: unknown) => (await apiClient.put<T>(path, body)).data,
     delete: async (path: string) => {
         await apiClient.delete(path);
     },

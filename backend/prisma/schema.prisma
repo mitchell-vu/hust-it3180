@@ -121,6 +121,7 @@ model Apartment {
   updatedAt  DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   households Household[]
+  vehicles   Vehicle[]
   feeCharges FeeCharge[]
 
   @@index([floor])
@@ -226,6 +227,7 @@ enum ResidenceKind {
   households
   residents
   stays
+  vehicles
 
   @@map("residence_kind")
 }
@@ -254,25 +256,29 @@ enum FeeType {
   service
   management
   contribution
+  parking
 
   @@map("fee_type")
 }
 
 /// Một đợt thu (khoản thu trong một kỳ). Phí bắt buộc tính theo m²; đóng góp tự nguyện chỉ có mức gợi ý.
 model Fee {
-  id          String   @id @default(uuid()) @db.Uuid
-  name        String   @db.VarChar(120)
-  type        FeeType
+  id                   String   @id @default(uuid()) @db.Uuid
+  name                 String   @db.VarChar(120)
+  type                 FeeType
   /// Kỳ thu dạng YYYY-MM.
-  period      String   @db.VarChar(7)
-  /// Đơn giá (đ/m²) với phí bắt buộc; mức gợi ý (đ) với đóng góp.
-  rate        Int
+  period               String   @db.VarChar(7)
+  /// Đơn giá (đ/m²) với phí bắt buộc; mức gợi ý (đ) với đóng góp; 0 với phí gửi xe.
+  rate                 Int
+  /// Phí gửi xe: đơn giá (đ/xe/tháng) chụp lại lúc lập đợt; đổi đơn giá sau đó không ảnh hưởng đợt đã lập.
+  parkingMotorbikeRate Int?     @map("parking_motorbike_rate")
+  parkingCarRate       Int?     @map("parking_car_rate")
   /// Hạn nộp; với đóng góp là ngày kết thúc đợt.
-  dueDate     DateTime @map("due_date") @db.Date
-  description String?  @db.VarChar(500)
-  createdById String?  @map("created_by_id") @db.Uuid
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  dueDate              DateTime @map("due_date") @db.Date
+  description          String?  @db.VarChar(500)
+  createdById          String?  @map("created_by_id") @db.Uuid
+  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   charges FeeCharge[]
 
@@ -283,17 +289,20 @@ model Fee {
 
 /// Số phải thu của một căn hộ trong đợt. Mã căn, hộ khẩu, chủ sở hữu, diện tích được chụp lại lúc lập đợt.
 model FeeCharge {
-  id            String   @id @default(uuid()) @db.Uuid
-  feeId         String   @map("fee_id") @db.Uuid
+  id             String   @id @default(uuid()) @db.Uuid
+  feeId          String   @map("fee_id") @db.Uuid
   /// Căn đã có khoản phải thu thì không xoá được (Restrict), để giữ lịch sử thu phí.
-  apartmentId   String   @map("apartment_id") @db.Uuid
-  apartmentCode String   @map("apartment_code") @db.VarChar(20)
-  householdCode String?  @map("household_code") @db.VarChar(20)
-  ownerName     String?  @map("owner_name") @db.VarChar(100)
-  area          Decimal  @db.Decimal(8, 2)
+  apartmentId    String   @map("apartment_id") @db.Uuid
+  apartmentCode  String   @map("apartment_code") @db.VarChar(20)
+  householdCode  String?  @map("household_code") @db.VarChar(20)
+  ownerName      String?  @map("owner_name") @db.VarChar(100)
+  area           Decimal  @db.Decimal(8, 2)
   /// Số phải thu (đ), làm tròn đến đồng. Đóng góp tự nguyện: 0.
-  due           Int
-  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  due            Int
+  /// Phí gửi xe: số xe máy / ô tô tính phí của căn trong kỳ.
+  motorbikeCount Int?     @map("motorbike_count")
+  carCount       Int?     @map("car_count")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   fee       Fee          @relation(fields: [feeId], references: [id], onDelete: Cascade)
   apartment Apartment    @relation(fields: [apartmentId], references: [id], onDelete: Restrict)
@@ -322,4 +331,50 @@ model FeePayment {
 
   @@index([chargeId, paidAt])
   @@map("fee_payments")
+}
+
+/**
+ * ---------- Phương tiện & phí gửi xe ----------
+ */
+
+enum VehicleType {
+  motorbike
+  car
+
+  @@map("vehicle_type")
+}
+
+/// Xe đăng ký gửi tại chung cư, theo căn hộ. Ngừng gửi thì nhập ngày ngừng (giữ lịch sử tính phí).
+model Vehicle {
+  id          String      @id @default(uuid()) @db.Uuid
+  /// Biển số như người dùng nhập, viết hoa (vd 29A-123.45).
+  plate       String      @db.VarChar(15)
+  /// Biển số chuẩn hoá (bỏ khoảng trắng, dấu chấm, gạch ngang) để so trùng.
+  plateKey    String      @map("plate_key") @db.VarChar(12)
+  type        VehicleType
+  /// Không xoá được căn hộ còn phương tiện đăng ký (Restrict).
+  apartmentId String      @map("apartment_id") @db.Uuid
+  ownerName   String?     @map("owner_name") @db.VarChar(100)
+  startDate   DateTime    @map("start_date") @db.Date
+  /// Ngày ngừng gửi; null khi vẫn đang gửi.
+  endDate     DateTime?   @map("end_date") @db.Date
+  createdAt   DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  apartment Apartment @relation(fields: [apartmentId], references: [id], onDelete: Restrict)
+
+  @@index([plateKey])
+  @@index([apartmentId, startDate])
+  @@map("vehicles")
+}
+
+/// Đơn giá gửi xe hiện hành (một dòng duy nhất, id = 1). Áp dụng cho các đợt phí gửi xe lập sau khi đổi.
+model ParkingRate {
+  id          Int      @id @default(1)
+  motorbike   Int
+  car         Int
+  updatedById String?  @map("updated_by_id") @db.Uuid
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("parking_rates")
 }

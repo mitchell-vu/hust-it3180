@@ -8,6 +8,7 @@ import {
     type ResidenceSnapshot,
     STAY_TYPES,
     type Stay,
+    VEHICLE_TYPES,
 } from "./residence.model";
 
 interface FieldOption {
@@ -217,5 +218,53 @@ export const stayDefinition: ResidenceDefinition<"stays"> = {
         },
         { key: "address", label: "Địa chỉ tạm trú / nơi đến", required: true },
         { key: "reason", label: "Lý do" },
+    ],
+};
+
+const optionalDate = (value: string) => (value ? toDateInput(value) : "");
+
+export const isVehicleActive = (vehicle: { end: string }, today = new Date().toISOString().slice(0, 10)) => !vehicle.end || vehicle.end >= today;
+
+export const vehicleDefinition: ResidenceDefinition<"vehicles"> = {
+    title: "Phương tiện",
+    singular: "phương tiện",
+    empty: { plate: "", type: "motorbike", apartmentId: "", owner: "", start: "", end: "" },
+    name: (record) => record.plate,
+    columns: ["plate", "type", "apartmentId", "owner", "start", "end"],
+    extraColumns: [{ id: "status", label: "Trạng thái", display: (record) => (isVehicleActive(record) ? "Đang gửi" : "Đã ngừng gửi") }],
+    fields: [
+        { key: "plate", label: "Biển số", required: true, placeholder: "29A-123.45", fromInput: (value) => value.toUpperCase() },
+        {
+            key: "type",
+            label: "Loại phương tiện",
+            required: true,
+            options: () => Object.entries(VEHICLE_TYPES).map(([id, label]) => ({ id, label })),
+            display: (record) => VEHICLE_TYPES[record.type],
+        },
+        {
+            key: "apartmentId",
+            label: "Căn hộ",
+            required: true,
+            options: (data) => data.apartments.map(({ id, code, owner }) => ({ id, label: code + (owner ? " · " + owner : "") })),
+            display: (record, data) => data.apartments.find((item) => item.id === record.apartmentId)?.code ?? "",
+        },
+        { key: "owner", label: "Chủ xe" },
+        {
+            key: "start",
+            label: "Ngày bắt đầu gửi",
+            placeholder: "dd/mm/yyyy",
+            required: true,
+            toInput: toDateInput,
+            fromInput: fromDateInput,
+            display: (record) => toDateInput(record.start),
+        },
+        {
+            key: "end",
+            label: "Ngày ngừng gửi",
+            placeholder: "Để trống nếu vẫn đang gửi",
+            toInput: optionalDate,
+            fromInput: fromDateInput,
+            display: (record) => optionalDate(record.end),
+        },
     ],
 };

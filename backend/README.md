@@ -51,7 +51,8 @@ src/
    ├─ residents/           # nhân khẩu
    ├─ stays/               # tạm trú / tạm vắng
    ├─ residence-changes/   # lịch sử thay đổi hồ sơ dân cư
-   ├─ fees/                # khoản thu, đợt thu, thu tiền, huỷ giao dịch (+ fee-ledger.ts: tính sổ thu)
+   ├─ vehicles/            # phương tiện gửi theo căn hộ
+   ├─ fees/                # khoản thu, đợt thu, thu tiền, huỷ giao dịch, đơn giá gửi xe (+ fee-ledger.ts: tính sổ thu)
    └─ reports/             # thống kê thu phí (chỉ đọc)
 ```
 
@@ -133,6 +134,13 @@ Mỗi feature module có cùng khuôn:
 | DELETE | `/stays/:id`                         | `residents.manage`                                          |
 | GET    | `/residence-changes?kind=&recordId=` | `residents.manage` — lịch sử một hồ sơ                      |
 
+| GET | `/vehicles?search=&apartmentId=&type=&active=` | `residents.manage` — phương tiện gửi theo căn hộ |
+| GET | `/vehicles/:id` | `residents.manage` |
+| POST | `/vehicles` | `residents.manage` — 409 nếu biển số đang gửi ở đăng ký khác |
+| PATCH | `/vehicles/:id` | `residents.manage` — ngừng gửi: nhập `endDate` |
+| DELETE | `/vehicles/:id` | `residents.manage` |
+| GET | `/settings/parking-rates` | `fees.manage` — đơn giá gửi xe hiện hành |
+| PUT | `/settings/parking-rates` | `fees.manage` — đổi đơn giá cho các đợt lập sau |
 | GET | `/fees?type=&period=&search=` | `fees.manage` — đợt thu kèm số liệu tổng hợp |
 | GET | `/fees/:id` | `fees.manage` — số liệu từng căn + giao dịch |
 | POST | `/fees` | `fees.manage` — lập đợt (ghi số phải thu cho mọi căn) |
@@ -153,8 +161,10 @@ Mỗi feature module có cùng khuôn:
 - Đợt đã có giao dịch (kể cả đã huỷ): chỉ sửa được tên, hạn nộp, mô tả; không xoá được. Đổi đơn giá / loại khi chưa có giao dịch thì tính lại số phải thu.
 - Thu tiền: phí bắt buộc không được vượt số còn phải thu (khoá dòng phải thu khi kiểm tra); đóng góp nộp bao nhiêu cũng được. Huỷ giao dịch phải có lý do, giao dịch giữ lại và không còn tính vào số đã thu.
 - Quá hạn: phí bắt buộc chưa nộp đủ sau hạn nộp (theo ngày giờ Việt Nam). Đóng góp không bao giờ quá hạn.
+- **Phí gửi xe:** không nhập đơn giá trong đợt; đơn giá lấy từ `/settings/parking-rates` (mặc định 70.000 đ/xe máy, 1.200.000 đ/ô tô) và được chụp vào đợt. Chỉ căn có phương tiện gửi trong kỳ mới có dòng phải thu, tính **tròn tháng** (xe bắt đầu gửi trước cuối tháng và chưa ngừng trước đầu tháng); số phải thu = số xe máy × đơn giá + số ô tô × đơn giá. Không có xe nào trong kỳ thì không lập được đợt (409 `FEE_NO_VEHICLES`). Đổi kỳ (khi chưa có giao dịch) thì lập lại danh sách theo xe của kỳ mới; "Bổ sung căn hộ mới" thêm căn mới đăng ký xe trong kỳ.
+- **Phương tiện:** biển số Việt Nam (vd 29A-123.45), so trùng sau khi bỏ dấu chấm / gạch / khoảng trắng; một biển số chỉ được một đăng ký đang gửi (khoá advisory theo biển số). Ngừng gửi thì nhập ngày ngừng thay vì xoá. Mọi thay đổi ghi vào lịch sử hồ sơ dân cư.
 - Màn thu phí và thống kê dùng chung một hàm tính sổ thu (`src/modules/fees/fee-ledger.ts`) nên số liệu luôn khớp nhau.
-- Căn hộ đã có khoản phải thu thì không xoá được (409 `APARTMENT_IN_USE`).
+- Căn hộ đã có khoản phải thu hoặc phương tiện thì không xoá được (409 `APARTMENT_IN_USE`).
 
 ### Quy tắc của cụm dân cư
 

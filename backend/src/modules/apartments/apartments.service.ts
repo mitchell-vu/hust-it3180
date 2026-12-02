@@ -43,7 +43,7 @@ const mapWriteError = (error: unknown): never => {
   if (isForeignKeyViolation(error)) {
     throw new AppException(
       ErrorCode.APARTMENT_IN_USE,
-      'Căn hộ đang có hộ khẩu hoặc dữ liệu thu phí liên kết.',
+      'Căn hộ đang có hộ khẩu, phương tiện hoặc dữ liệu thu phí liên kết.',
       HttpStatus.CONFLICT,
     );
   }

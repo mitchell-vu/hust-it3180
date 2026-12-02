@@ -17,6 +17,10 @@ export const toFeeBase = (
   type: fee.type,
   period: fee.period,
   rate: fee.rate,
+  parkingRates:
+    fee.parkingMotorbikeRate === null || fee.parkingCarRate === null
+      ? null
+      : { motorbike: fee.parkingMotorbikeRate, car: fee.parkingCarRate },
   dueDate: toDateOnly(fee.dueDate),
   description: fee.description,
   createdAt: fee.createdAt.toISOString(),

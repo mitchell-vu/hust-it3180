@@ -15,6 +15,7 @@ import { HouseholdsModule } from './modules/households/households.module.js';
 import { ResidenceChangesModule } from './modules/residence-changes/residence-changes.module.js';
 import { ReportsModule } from './modules/reports/reports.module.js';
 import { ResidentsModule } from './modules/residents/residents.module.js';
+import { VehiclesModule } from './modules/vehicles/vehicles.module.js';
 import { StaysModule } from './modules/stays/stays.module.js';
 import { UsersModule } from './modules/users/users.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
@@ -50,6 +51,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
     HouseholdsModule,
     ResidentsModule,
     StaysModule,
+    VehiclesModule,
     ResidenceChangesModule,
     FeesModule,
     ReportsModule,

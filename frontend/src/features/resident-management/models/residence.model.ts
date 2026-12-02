@@ -57,11 +57,28 @@ export interface Stay {
     reason: string;
 }
 
+export const VEHICLE_TYPES = { motorbike: "Xe máy", car: "Ô tô" } as const;
+export type VehicleType = keyof typeof VEHICLE_TYPES;
+
+/** Phương tiện đăng ký gửi tại chung cư; phí gửi xe tính theo căn hộ đăng ký. */
+export interface Vehicle {
+    id: string;
+    plate: string;
+    type: VehicleType;
+    apartmentId: string;
+    owner: string;
+    /** Ngày bắt đầu gửi, `yyyy-mm-dd`. */
+    start: string;
+    /** Ngày ngừng gửi, `yyyy-mm-dd`; để trống khi vẫn đang gửi. Không xoá để giữ lịch sử tính phí. */
+    end: string;
+}
+
 export interface ResidenceRecords {
     apartments: Apartment[];
     households: Household[];
     residents: Resident[];
     stays: Stay[];
+    vehicles: Vehicle[];
 }
 
 export type ResidenceKind = keyof ResidenceRecords;
@@ -81,4 +98,4 @@ export interface ResidenceHistoryEntry {
 /** Toàn bộ hồ sơ dân cư màn hình đang dùng (tra mã căn, tên chủ hộ, danh sách chọn…). Lịch sử tải riêng theo từng hồ sơ. */
 export type ResidenceSnapshot = ResidenceRecords;
 
-export const EMPTY_RESIDENCE: ResidenceSnapshot = { apartments: [], households: [], residents: [], stays: [] };
+export const EMPTY_RESIDENCE: ResidenceSnapshot = { apartments: [], households: [], residents: [], stays: [], vehicles: [] };
