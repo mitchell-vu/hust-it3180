@@ -39,11 +39,11 @@ const codeTaken = () =>
 const mapWriteError = (error: unknown): never => {
   if (isUniqueViolation(error)) throw codeTaken();
   if (isRecordNotFound(error)) throw apartmentNotFound();
-  // Khoá ngoại households.apartment_id (ON DELETE RESTRICT): căn còn hộ khẩu thì không xoá được.
+  // Khoá ngoại (ON DELETE RESTRICT) từ hộ khẩu và dòng phải thu: căn còn được tham chiếu thì không xoá được.
   if (isForeignKeyViolation(error)) {
     throw new AppException(
       ErrorCode.APARTMENT_IN_USE,
-      'Căn hộ đang có hộ khẩu liên kết.',
+      'Căn hộ đang có hộ khẩu hoặc dữ liệu thu phí liên kết.',
       HttpStatus.CONFLICT,
     );
   }

@@ -3,7 +3,12 @@ import { Prisma } from '../../generated/prisma/client.js';
 /** Client trong một interactive transaction (`prisma.$transaction(async (tx) => ...)`). */
 export type Tx = Prisma.TransactionClient;
 
-const LOCKABLE = ['residents', 'households', 'apartments'] as const;
+const LOCKABLE = [
+  'residents',
+  'households',
+  'apartments',
+  'fee_charges',
+] as const;
 
 /**
  * `SELECT … FOR UPDATE` một dòng: các transaction cùng đụng tới dòng này chạy lần lượt, nên những quy tắc

@@ -121,6 +121,7 @@ model Apartment {
   updatedAt  DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   households Household[]
+  feeCharges FeeCharge[]
 
   @@index([floor])
   @@index([status])
@@ -243,4 +244,82 @@ model ResidenceChange {
   @@index([at, id])
   @@index([kind, recordId, at])
   @@map("residence_changes")
+}
+
+/**
+ * ---------- Thu phí ----------
+ */
+
+enum FeeType {
+  service
+  management
+  contribution
+
+  @@map("fee_type")
+}
+
+/// Một đợt thu (khoản thu trong một kỳ). Phí bắt buộc tính theo m²; đóng góp tự nguyện chỉ có mức gợi ý.
+model Fee {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String   @db.VarChar(120)
+  type        FeeType
+  /// Kỳ thu dạng YYYY-MM.
+  period      String   @db.VarChar(7)
+  /// Đơn giá (đ/m²) với phí bắt buộc; mức gợi ý (đ) với đóng góp.
+  rate        Int
+  /// Hạn nộp; với đóng góp là ngày kết thúc đợt.
+  dueDate     DateTime @map("due_date") @db.Date
+  description String?  @db.VarChar(500)
+  createdById String?  @map("created_by_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  charges FeeCharge[]
+
+  @@index([type, period])
+  @@index([period])
+  @@map("fees")
+}
+
+/// Số phải thu của một căn hộ trong đợt. Mã căn, hộ khẩu, chủ sở hữu, diện tích được chụp lại lúc lập đợt.
+model FeeCharge {
+  id            String   @id @default(uuid()) @db.Uuid
+  feeId         String   @map("fee_id") @db.Uuid
+  /// Căn đã có khoản phải thu thì không xoá được (Restrict), để giữ lịch sử thu phí.
+  apartmentId   String   @map("apartment_id") @db.Uuid
+  apartmentCode String   @map("apartment_code") @db.VarChar(20)
+  householdCode String?  @map("household_code") @db.VarChar(20)
+  ownerName     String?  @map("owner_name") @db.VarChar(100)
+  area          Decimal  @db.Decimal(8, 2)
+  /// Số phải thu (đ), làm tròn đến đồng. Đóng góp tự nguyện: 0.
+  due           Int
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  fee       Fee          @relation(fields: [feeId], references: [id], onDelete: Cascade)
+  apartment Apartment    @relation(fields: [apartmentId], references: [id], onDelete: Restrict)
+  payments  FeePayment[]
+
+  @@unique([feeId, apartmentId])
+  @@index([apartmentId])
+  @@map("fee_charges")
+}
+
+/// Một lần nộp tiền. Nhập nhầm thì huỷ kèm lý do (voidedAt), không xoá, và không còn tính vào số đã thu.
+model FeePayment {
+  id            String    @id @default(uuid()) @db.Uuid
+  /// Không xoá được dòng phải thu (và đợt thu) đã có giao dịch (Restrict).
+  chargeId      String    @map("charge_id") @db.Uuid
+  amount        Int
+  payerName     String    @map("payer_name") @db.VarChar(80)
+  note          String?   @db.VarChar(200)
+  paidAt        DateTime  @default(now()) @map("paid_at") @db.Timestamptz(3)
+  collectedById String    @map("collected_by_id") @db.Uuid
+  voidedAt      DateTime? @map("voided_at") @db.Timestamptz(3)
+  voidReason    String?   @map("void_reason") @db.VarChar(200)
+  voidedById    String?   @map("voided_by_id") @db.Uuid
+
+  charge FeeCharge @relation(fields: [chargeId], references: [id], onDelete: Restrict)
+
+  @@index([chargeId, paidAt])
+  @@map("fee_payments")
 }

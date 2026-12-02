@@ -437,6 +437,205 @@ async function seedResidence() {
   return stays.length;
 }
 
+/* ---------- Thu phí ---------- */
+
+interface SeedPayment {
+  apartmentCode: string;
+  amount: number;
+  at: string;
+  payer: string;
+  note?: string;
+  voided?: { at: string; reason: string };
+}
+
+const fees: {
+  name: string;
+  type: 'service' | 'management' | 'contribution';
+  period: string;
+  rate: number;
+  dueDate: string;
+  description?: string;
+  payments: SeedPayment[];
+}[] = [
+  {
+    name: 'Phí dịch vụ tháng 11',
+    type: 'service',
+    period: '2026-11',
+    rate: 10000,
+    dueDate: '2026-12-15',
+    description: 'Vệ sinh, an ninh và bảo dưỡng khu vực chung.',
+    payments: [
+      {
+        apartmentCode: '0601',
+        amount: 725000,
+        at: '2026-11-10T02:30:00Z',
+        payer: 'Nguyễn Minh An',
+      },
+      {
+        apartmentCode: '0802',
+        amount: 300000,
+        at: '2026-11-12T03:00:00Z',
+        payer: 'Trần Mỹ Linh',
+        note: 'Nộp trước một phần',
+      },
+      {
+        apartmentCode: '1102',
+        amount: 910000,
+        at: '2026-11-13T03:00:00Z',
+        payer: 'Ngô Thành Đạt',
+      },
+      {
+        apartmentCode: '1401',
+        amount: 450000,
+        at: '2026-11-14T03:00:00Z',
+        payer: 'Vũ Quốc Bảo',
+      },
+    ],
+  },
+  {
+    name: 'Phí quản lý tháng 11',
+    type: 'management',
+    period: '2026-11',
+    rate: 7000,
+    dueDate: '2026-12-15',
+    payments: [],
+  },
+  {
+    name: 'Quỹ vì người nghèo',
+    type: 'contribution',
+    period: '2026-10',
+    rate: 100000,
+    dueDate: '2026-10-31',
+    description: 'Phối hợp với tổ dân phố, đóng góp tự nguyện.',
+    payments: [
+      {
+        apartmentCode: '0802',
+        amount: 150000,
+        at: '2026-10-18T07:30:00Z',
+        payer: 'Trần Mỹ Linh',
+      },
+    ],
+  },
+  {
+    name: 'Phí dịch vụ tháng 10',
+    type: 'service',
+    period: '2026-10',
+    rate: 9500,
+    dueDate: '2026-11-15',
+    payments: [
+      {
+        apartmentCode: '0904',
+        amount: 646000,
+        at: '2026-10-12T03:00:00Z',
+        payer: 'Lê Hoàng Nam',
+      },
+      {
+        apartmentCode: '0601',
+        amount: 688750,
+        at: '2026-10-20T03:00:00Z',
+        payer: 'Nguyễn Minh An',
+      },
+      {
+        apartmentCode: '1603',
+        amount: 500000,
+        at: '2026-10-21T03:00:00Z',
+        payer: 'Đỗ Thanh Mai',
+        voided: { at: '2026-10-21T04:00:00Z', reason: 'Nhập nhầm căn hộ' },
+      },
+    ],
+  },
+  {
+    name: 'Phí quản lý tháng 10',
+    type: 'management',
+    period: '2026-10',
+    rate: 7000,
+    dueDate: '2026-11-15',
+    payments: [
+      {
+        apartmentCode: '1802',
+        amount: 574000,
+        at: '2026-10-13T03:00:00Z',
+        payer: 'Bùi Đức Long',
+      },
+    ],
+  },
+  {
+    name: 'Quỹ hỗ trợ đồng bào vùng lũ',
+    type: 'contribution',
+    period: '2026-11',
+    rate: 100000,
+    dueDate: '2026-12-20',
+    description: 'Ủng hộ đồng bào miền Trung bị ảnh hưởng bởi lũ.',
+    payments: [
+      {
+        apartmentCode: '1603',
+        amount: 200000,
+        at: '2026-11-18T03:00:00Z',
+        payer: 'Đỗ Thanh Mai',
+      },
+    ],
+  },
+];
+
+/** Chỉ nạp khi chưa có đợt thu nào. Số phải thu = m² × đơn giá (làm tròn), giống FeesService. */
+async function seedFees() {
+  if ((await prisma.fee.count()) > 0) return 0;
+  const admin = await prisma.user.findUniqueOrThrow({
+    where: { email: 'admin@bluemoon.vn' },
+  });
+  const apartmentRows = await prisma.apartment.findMany({
+    include: {
+      households: { select: { code: true }, orderBy: { code: 'asc' }, take: 1 },
+    },
+  });
+  for (const { payments, dueDate, description, ...fee } of fees) {
+    const created = await prisma.fee.create({
+      data: {
+        ...fee,
+        dueDate: day(dueDate),
+        description: description ?? null,
+        createdById: admin.id,
+      },
+    });
+    const chargeIds = new Map<string, string>();
+    for (const apartment of apartmentRows) {
+      const charge = await prisma.feeCharge.create({
+        data: {
+          feeId: created.id,
+          apartmentId: apartment.id,
+          apartmentCode: apartment.code,
+          householdCode: apartment.households[0]?.code ?? null,
+          ownerName: apartment.ownerName,
+          area: apartment.area,
+          due:
+            fee.type === 'contribution'
+              ? 0
+              : Math.round(apartment.area.toNumber() * fee.rate),
+        },
+      });
+      chargeIds.set(apartment.code, charge.id);
+    }
+    for (const { apartmentCode, at, payer, note, voided, amount } of payments) {
+      await prisma.feePayment.create({
+        data: {
+          chargeId: chargeIds.get(apartmentCode)!,
+          amount,
+          payerName: payer,
+          note: note ?? null,
+          paidAt: new Date(at),
+          collectedById: admin.id,
+          ...(voided && {
+            voidedAt: new Date(voided.at),
+            voidReason: voided.reason,
+            voidedById: admin.id,
+          }),
+        },
+      });
+    }
+  }
+  return fees.length;
+}
+
 async function main() {
   for (const { password, ...user } of users) {
     const passwordHash = await hasher.hash(password);
@@ -454,8 +653,9 @@ async function main() {
     });
   }
   const stayCount = await seedResidence();
+  const feeCount = await seedFees();
   console.log(
-    `Seeded ${users.length} users, ${apartments.length} apartments, ${households.length} households (new ones only), ${stayCount} stays.`,
+    `Seeded ${users.length} users, ${apartments.length} apartments, ${households.length} households (new ones only), ${stayCount} stays, ${feeCount} fees.`,
   );
 }
 
