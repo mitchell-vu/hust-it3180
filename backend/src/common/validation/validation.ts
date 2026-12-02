@@ -56,3 +56,20 @@ export const phoneSchema = z
 /** Chuỗi tuỳ chọn: chuỗi rỗng coi như không nhập (null). */
 export const optionalText = <T extends z.ZodType<string>>(schema: T) =>
   z.union([z.literal('').transform(() => null), z.null(), schema]).optional();
+
+/* ---------- Ngày (không giờ) ---------- */
+
+/** "YYYY-MM-DD" ↔ cột DATE. Lưu nửa đêm UTC để không lệch ngày theo múi giờ server. */
+export const dateOnlySchema = (message = 'Ngày không hợp lệ.') =>
+  z.iso
+    .date({ error: message })
+    .transform((value) => new Date(`${value}T00:00:00.000Z`));
+
+export const toDateOnly = (date: Date): string =>
+  date.toISOString().slice(0, 10);
+
+/** Ngày hôm nay theo giờ Việt Nam, ở dạng nửa đêm UTC như các cột DATE. */
+export const todayInVietnam = (): Date =>
+  new Date(
+    `${new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' })}T00:00:00.000Z`,
+  );

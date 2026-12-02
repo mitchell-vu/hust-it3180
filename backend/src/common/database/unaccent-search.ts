@@ -5,6 +5,8 @@ import type { PrismaService } from '../../prisma/prisma.service.js';
 const SEARCHABLE = {
   apartments: ['code', 'owner_name', 'owner_phone'],
   users: ['name', 'email', 'phone'],
+  households: ['code'],
+  residents: ['name', 'identity', 'phone'],
 } as const;
 
 export type SearchableTable = keyof typeof SEARCHABLE;

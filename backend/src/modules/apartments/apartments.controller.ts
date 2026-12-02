@@ -10,6 +10,7 @@ import {
   Post,
   Query,
 } from '@nestjs/common';
+import { CurrentUser } from '@nestjs/authentication';
 import { Can } from '@nestjs/authorization';
 import {
   ApiBearerAuth,
@@ -20,6 +21,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { uuidParamSchema } from '../../common/validation/validation.js';
+import type { AuthUser } from '../users/users.types.js';
 import { ApartmentPolicy } from './apartments.policy.js';
 import {
   apartmentListResponseSchema,
@@ -64,8 +66,11 @@ export class ApartmentsController {
   @Can(ApartmentPolicy, 'manage')
   @ApiOperation({ summary: 'Thêm căn hộ (mã căn không được trùng)' })
   @ApiCreatedResponse({ standardSchema: apartmentResponseSchema })
-  create(@Body({ schema: createApartmentSchema }) body: CreateApartment) {
-    return this.apartments.create(body);
+  create(
+    @CurrentUser() actor: AuthUser,
+    @Body({ schema: createApartmentSchema }) body: CreateApartment,
+  ) {
+    return this.apartments.create(actor, body);
   }
 
   @Patch(':id')
@@ -73,18 +78,22 @@ export class ApartmentsController {
   @ApiOperation({ summary: 'Sửa căn hộ (gửi trường nào sửa trường đó)' })
   @ApiOkResponse({ standardSchema: apartmentResponseSchema })
   update(
+    @CurrentUser() actor: AuthUser,
     @Param('id', { schema: uuidParamSchema }) id: string,
     @Body({ schema: updateApartmentSchema }) body: UpdateApartment,
   ) {
-    return this.apartments.update(id, body);
+    return this.apartments.update(actor, id, body);
   }
 
   @Delete(':id')
   @Can(ApartmentPolicy, 'manage')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiOperation({ summary: 'Xoá căn hộ' })
+  @ApiOperation({ summary: 'Xoá căn hộ (409 nếu căn còn hộ khẩu)' })
   @ApiNoContentResponse()
-  async remove(@Param('id', { schema: uuidParamSchema }) id: string) {
-    await this.apartments.remove(id);
+  async remove(
+    @CurrentUser() actor: AuthUser,
+    @Param('id', { schema: uuidParamSchema }) id: string,
+  ) {
+    await this.apartments.remove(actor, id);
   }
 }

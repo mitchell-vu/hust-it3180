@@ -1,5 +1,5 @@
 import { HttpException, HttpStatus } from '@nestjs/common';
-import type { ErrorCode } from './error-codes.js';
+import { ErrorCode } from './error-codes.js';
 
 /** Lỗi theo từng trường: `{ email: 'Email không hợp lệ.' }`. */
 export type FieldErrors = Record<string, string>;
@@ -30,3 +30,12 @@ export class AppException extends HttpException {
     );
   }
 }
+
+/** 400 VALIDATION_FAILED với lỗi theo trường, cho các quy tắc cần dữ liệu trong DB (không kiểm tra được bằng schema). */
+export const validationFailed = (errors: FieldErrors) =>
+  new AppException(
+    ErrorCode.VALIDATION_FAILED,
+    'Dữ liệu không hợp lệ.',
+    HttpStatus.BAD_REQUEST,
+    errors,
+  );

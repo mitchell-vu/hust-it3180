@@ -4,6 +4,7 @@ import type {
   ApartmentStatus,
   Prisma,
 } from '../../generated/prisma/client.js';
+import type { Tx } from '../../common/database/transaction.js';
 import { findIdsByUnaccentSearch } from '../../common/database/unaccent-search.js';
 import {
   type PaginationQuery,
@@ -71,22 +72,31 @@ export class ApartmentsRepository {
     return { items, total };
   }
 
-  findById(id: string): Promise<Apartment | null> {
-    return this.prisma.apartment.findUnique({ where: { id } });
+  /** Chạy `fn` trong một transaction (ghi hồ sơ + lịch sử cùng lúc). */
+  transaction<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
+    return this.prisma.$transaction(fn);
+  }
+
+  findById(id: string, db: Tx = this.prisma): Promise<Apartment | null> {
+    return db.apartment.findUnique({ where: { id } });
   }
 
   /** @throws Prisma P2002 khi trùng mã căn. */
-  create(data: ApartmentData): Promise<Apartment> {
-    return this.prisma.apartment.create({ data });
+  create(data: ApartmentData, db: Tx = this.prisma): Promise<Apartment> {
+    return db.apartment.create({ data });
   }
 
   /** @throws Prisma P2025 khi không tồn tại, P2002 khi trùng mã căn. */
-  update(id: string, data: Partial<ApartmentData>): Promise<Apartment> {
-    return this.prisma.apartment.update({ where: { id }, data });
+  update(
+    id: string,
+    data: Partial<ApartmentData>,
+    db: Tx = this.prisma,
+  ): Promise<Apartment> {
+    return db.apartment.update({ where: { id }, data });
   }
 
-  /** @throws Prisma P2025 khi không tồn tại. */
-  async delete(id: string): Promise<void> {
-    await this.prisma.apartment.delete({ where: { id } });
+  /** @throws Prisma P2025 khi không tồn tại, P2003 khi căn còn hộ khẩu. */
+  async delete(id: string, db: Tx = this.prisma): Promise<void> {
+    await db.apartment.delete({ where: { id } });
   }
 }

@@ -9,6 +9,9 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../src/generated/prisma/client.js';
 import type {
   ApartmentStatus,
+  Gender,
+  ResidentStatus,
+  StayType,
   UserRole,
   UserStatus,
 } from '../src/generated/prisma/enums.js';
@@ -142,6 +145,298 @@ const apartments: {
   },
 ];
 
+interface SeedResident {
+  key: string;
+  name: string;
+  birthDate: string;
+  gender: Gender;
+  phone?: string;
+  email?: string;
+  relationship?: string;
+  status?: ResidentStatus;
+}
+
+/** Hộ khẩu mẫu: mã căn → thành viên; thành viên đầu tiên là chủ hộ. */
+const households: {
+  code: string;
+  apartmentCode: string;
+  members: SeedResident[];
+}[] = [
+  {
+    code: 'HK-001',
+    apartmentCode: '0601',
+    members: [
+      {
+        key: 'an',
+        name: 'Nguyễn Minh An',
+        birthDate: '1986-04-12',
+        gender: 'male',
+        phone: '0988000001',
+        email: 'minhan@gmail.com',
+      },
+      {
+        key: 'han',
+        name: 'Nguyễn Gia Hân',
+        birthDate: '2015-08-26',
+        gender: 'female',
+        relationship: 'Con',
+      },
+    ],
+  },
+  {
+    code: 'HK-002',
+    apartmentCode: '0802',
+    members: [
+      {
+        key: 'linh',
+        name: 'Trần Mỹ Linh',
+        birthDate: '1992-11-09',
+        gender: 'female',
+        phone: '0988000003',
+        email: 'mylinh@gmail.com',
+      },
+    ],
+  },
+  {
+    code: 'HK-003',
+    apartmentCode: '0904',
+    members: [
+      {
+        key: 'nam',
+        name: 'Lê Hoàng Nam',
+        birthDate: '1984-08-17',
+        gender: 'male',
+        phone: '0988000004',
+      },
+      {
+        key: 'yen',
+        name: 'Lê Hải Yến',
+        birthDate: '2012-05-06',
+        gender: 'female',
+        relationship: 'Con',
+      },
+    ],
+  },
+  {
+    code: 'HK-004',
+    apartmentCode: '1102',
+    members: [
+      {
+        key: 'ha',
+        name: 'Phạm Thu Hà',
+        birthDate: '1987-07-19',
+        gender: 'female',
+        phone: '0988000006',
+        email: 'thuha@gmail.com',
+      },
+      {
+        key: 'dat',
+        name: 'Ngô Thành Đạt',
+        birthDate: '1985-11-22',
+        gender: 'male',
+        relationship: 'Chồng',
+      },
+    ],
+  },
+  {
+    code: 'HK-005',
+    apartmentCode: '1401',
+    members: [
+      {
+        key: 'bao',
+        name: 'Vũ Quốc Bảo',
+        birthDate: '1990-01-09',
+        gender: 'male',
+        phone: '0988000008',
+      },
+    ],
+  },
+  {
+    code: 'HK-006',
+    apartmentCode: '1603',
+    members: [
+      {
+        key: 'mai',
+        name: 'Đỗ Thanh Mai',
+        birthDate: '1993-09-04',
+        gender: 'female',
+        phone: '0988000009',
+      },
+      {
+        key: 'chau',
+        name: 'Đỗ Minh Châu',
+        birthDate: '2018-03-21',
+        gender: 'female',
+        relationship: 'Con',
+      },
+    ],
+  },
+  {
+    code: 'HK-007',
+    apartmentCode: '1802',
+    members: [
+      {
+        key: 'long',
+        name: 'Bùi Đức Long',
+        birthDate: '1981-06-12',
+        gender: 'male',
+        phone: '0988000011',
+        email: 'duclong@gmail.com',
+      },
+      {
+        key: 'vy',
+        name: 'Bùi Khánh Vy',
+        birthDate: '2004-10-18',
+        gender: 'female',
+        relationship: 'Con',
+        status: 'moved',
+      },
+    ],
+  },
+];
+
+const stays: {
+  type: StayType;
+  residentKey?: string;
+  guestName?: string;
+  guestIdentity?: string;
+  start: string;
+  end: string;
+  address: string;
+  reason: string;
+}[] = [
+  {
+    type: 'temporary',
+    residentKey: 'linh',
+    start: '2026-11-15',
+    end: '2026-12-15',
+    address: 'Căn 0802, BlueMoon',
+    reason: 'Ở cùng gia đình',
+  },
+  {
+    type: 'absence',
+    residentKey: 'an',
+    start: '2026-11-25',
+    end: '2026-12-08',
+    address: 'Đà Nẵng',
+    reason: 'Công tác',
+  },
+  {
+    type: 'absence',
+    residentKey: 'nam',
+    start: '2026-12-02',
+    end: '2026-12-06',
+    address: 'Hải Phòng',
+    reason: 'Công tác',
+  },
+  {
+    type: 'temporary',
+    residentKey: 'dat',
+    start: '2026-11-20',
+    end: '2026-12-20',
+    address: 'Căn 1102, BlueMoon',
+    reason: 'Ở cùng gia đình',
+  },
+  {
+    type: 'absence',
+    residentKey: 'bao',
+    start: '2026-12-05',
+    end: '2026-12-12',
+    address: 'Huế',
+    reason: 'Thăm gia đình',
+  },
+  {
+    type: 'absence',
+    residentKey: 'mai',
+    start: '2026-11-28',
+    end: '2026-12-03',
+    address: 'Quảng Ninh',
+    reason: 'Công tác',
+  },
+  {
+    type: 'temporary',
+    residentKey: 'long',
+    start: '2026-11-22',
+    end: '2026-12-22',
+    address: 'Căn 1802, BlueMoon',
+    reason: 'Làm việc theo dự án',
+  },
+  {
+    type: 'temporary',
+    guestName: 'Hoàng Văn Tùng',
+    guestIdentity: '001095012345',
+    start: '2026-11-01',
+    end: '2027-04-30',
+    address: 'Căn 1203, BlueMoon',
+    reason: 'Thuê căn hộ',
+  },
+];
+
+const day = (value: string) => new Date(`${value}T00:00:00.000Z`);
+
+/** Hộ khẩu đã có thì giữ nguyên (không thêm trùng thành viên); hộ mới thì tạo kèm thành viên và chủ hộ. */
+async function seedResidence() {
+  const residentIds = new Map<string, string>();
+  for (const { code, apartmentCode, members } of households) {
+    if (await prisma.household.findUnique({ where: { code } })) continue;
+    const apartment = await prisma.apartment.findUniqueOrThrow({
+      where: { code: apartmentCode },
+    });
+    const household = await prisma.household.create({
+      data: { code, apartmentId: apartment.id },
+    });
+    for (const {
+      key,
+      birthDate,
+      phone,
+      email,
+      relationship,
+      status,
+      ...member
+    } of members) {
+      const resident = await prisma.resident.create({
+        data: {
+          ...member,
+          birthDate: day(birthDate),
+          phone: phone ?? null,
+          email: email ?? null,
+          relationship: relationship ?? null,
+          status: status ?? 'active',
+          householdId: household.id,
+        },
+      });
+      residentIds.set(key, resident.id);
+    }
+    await prisma.household.update({
+      where: { id: household.id },
+      data: { headId: residentIds.get(members[0]!.key)! },
+    });
+  }
+
+  // Chỉ nạp tạm trú / tạm vắng mẫu khi vừa tạo hộ khẩu mẫu (lần seed đầu).
+  if (residentIds.size === 0) return 0;
+  for (const {
+    residentKey,
+    guestName,
+    guestIdentity,
+    start,
+    end,
+    ...stay
+  } of stays) {
+    await prisma.stay.create({
+      data: {
+        ...stay,
+        residentId: residentKey ? residentIds.get(residentKey)! : null,
+        guestName: guestName ?? null,
+        guestIdentity: guestIdentity ?? null,
+        startDate: day(start),
+        endDate: day(end),
+      },
+    });
+  }
+  return stays.length;
+}
+
 async function main() {
   for (const { password, ...user } of users) {
     const passwordHash = await hasher.hash(password);
@@ -158,7 +453,10 @@ async function main() {
       update: {},
     });
   }
-  console.log(`Seeded ${users.length} users, ${apartments.length} apartments.`);
+  const stayCount = await seedResidence();
+  console.log(
+    `Seeded ${users.length} users, ${apartments.length} apartments, ${households.length} households (new ones only), ${stayCount} stays.`,
+  );
 }
 
 try {

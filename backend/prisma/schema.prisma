@@ -10,7 +10,9 @@ datasource db {
   provider = "postgresql"
 }
 
-/* ---------- Tài khoản & xác thực ---------- */
+/**
+ * ---------- Tài khoản & xác thực ----------
+ */
 
 enum UserRole {
   admin
@@ -40,6 +42,7 @@ model User {
 
   refreshTokens         RefreshToken[]
   passwordResetRequests PasswordResetRequest[]
+  residenceChanges      ResidenceChange[]
 
   @@index([role, status])
   @@map("users")
@@ -94,7 +97,9 @@ model PasswordResetRequest {
   @@map("password_reset_requests")
 }
 
-/* ---------- Căn hộ ---------- */
+/**
+ * ---------- Căn hộ ----------
+ */
 
 enum ApartmentStatus {
   occupied
@@ -116,7 +121,128 @@ model Apartment {
   createdAt  DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt  DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
 
+  households Household[]
+
   @@index([floor])
   @@index([status])
   @@map("apartments")
+}
+
+/**
+ * ---------- Hộ khẩu, nhân khẩu, tạm trú / tạm vắng ----------
+ */
+
+model Household {
+  id          String   @id @default(uuid()) @db.Uuid
+  code        String   @unique @db.VarChar(20)
+  /// Không xoá được căn hộ còn hộ khẩu (Restrict).
+  apartmentId String   @map("apartment_id") @db.Uuid
+  /// Chủ hộ: phải là nhân khẩu đang cư trú của chính hộ này (kiểm tra ở service).
+  headId      String?  @unique @map("head_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  apartment Apartment  @relation(fields: [apartmentId], references: [id], onDelete: Restrict)
+  head      Resident?  @relation("HouseholdHead", fields: [headId], references: [id], onDelete: Restrict)
+  members   Resident[] @relation("HouseholdMembers")
+
+  @@index([apartmentId])
+  @@map("households")
+}
+
+enum Gender {
+  male
+  female
+
+  @@map("gender")
+}
+
+enum ResidentStatus {
+  active
+  moved
+  deceased
+
+  @@map("resident_status")
+}
+
+model Resident {
+  id           String         @id @default(uuid()) @db.Uuid
+  name         String         @db.VarChar(100)
+  birthDate    DateTime       @map("birth_date") @db.Date
+  gender       Gender
+  /// Số CCCD (12 số) hoặc CMND (9 số).
+  identity     String?        @unique @db.VarChar(12)
+  phone        String?        @db.VarChar(20)
+  email        String?        @db.VarChar(254)
+  /// Không xoá được hộ khẩu còn nhân khẩu (Restrict), kể cả người đã chuyển đi / đã mất.
+  householdId  String         @map("household_id") @db.Uuid
+  relationship String?        @db.VarChar(50)
+  status       ResidentStatus @default(active)
+  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  household Household  @relation("HouseholdMembers", fields: [householdId], references: [id], onDelete: Restrict)
+  headOf    Household? @relation("HouseholdHead")
+  stays     Stay[]
+
+  @@index([householdId, status])
+  @@map("residents")
+}
+
+enum StayType {
+  temporary
+  absence
+
+  @@map("stay_type")
+}
+
+/// Đăng ký tạm trú / tạm vắng. Tạm trú có thể là người ngoài (không có residentId, dùng guest*).
+model Stay {
+  id            String   @id @default(uuid()) @db.Uuid
+  type          StayType
+  residentId    String?  @map("resident_id") @db.Uuid
+  guestName     String?  @map("guest_name") @db.VarChar(100)
+  guestIdentity String?  @map("guest_identity") @db.VarChar(12)
+  startDate     DateTime @map("start_date") @db.Date
+  endDate       DateTime @map("end_date") @db.Date
+  address       String   @db.VarChar(255)
+  reason        String?  @db.VarChar(255)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  /// Không xoá được nhân khẩu còn đăng ký cư trú (Restrict).
+  resident Resident? @relation(fields: [residentId], references: [id], onDelete: Restrict)
+
+  @@index([residentId, startDate, endDate])
+  @@map("stays")
+}
+
+/**
+ * ---------- Lịch sử thay đổi hồ sơ dân cư ----------
+ */
+
+enum ResidenceKind {
+  apartments
+  households
+  residents
+  stays
+
+  @@map("residence_kind")
+}
+
+/// Mỗi lần thêm / sửa / xoá một hồ sơ dân cư: ảnh chụp trước và sau (dạng response của API),
+/// ghi trong cùng transaction với thao tác.
+model ResidenceChange {
+  id       String        @id @default(uuid()) @db.Uuid
+  kind     ResidenceKind
+  recordId String        @map("record_id") @db.Uuid
+  before   Json?
+  after    Json?
+  actorId  String?       @map("actor_id") @db.Uuid
+  at       DateTime      @default(now()) @db.Timestamptz(3)
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([kind, recordId, at])
+  @@map("residence_changes")
 }
