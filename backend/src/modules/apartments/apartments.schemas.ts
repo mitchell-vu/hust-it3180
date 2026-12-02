@@ -49,14 +49,31 @@ const ownerNameSchema = z
 
 /* ---------- Request ---------- */
 
-export const createApartmentSchema = z.object({
-  code: codeSchema,
-  floor: floorSchema,
-  area: areaSchema,
-  ownerName: optionalText(ownerNameSchema),
-  ownerPhone: optionalText(phoneSchema),
-  status: statusSchema.default(ApartmentStatus.vacant),
-});
+export const OWNER_REQUIRED_MESSAGE =
+  'Nhập chủ sở hữu của căn hộ đang sử dụng.';
+
+/** Căn đang ở / cho thuê phải có chủ sở hữu (căn để trống thì không bắt buộc). */
+export const needsOwner = ({
+  status,
+  ownerName,
+}: {
+  status: ApartmentStatus;
+  ownerName?: string | null;
+}) => status !== ApartmentStatus.vacant && !ownerName;
+
+export const createApartmentSchema = z
+  .object({
+    code: codeSchema,
+    floor: floorSchema,
+    area: areaSchema,
+    ownerName: optionalText(ownerNameSchema),
+    ownerPhone: optionalText(phoneSchema),
+    status: statusSchema.default(ApartmentStatus.vacant),
+  })
+  .refine((body) => !needsOwner(body), {
+    path: ['ownerName'],
+    message: OWNER_REQUIRED_MESSAGE,
+  });
 export type CreateApartment = z.infer<typeof createApartmentSchema>;
 
 export const updateApartmentSchema = z

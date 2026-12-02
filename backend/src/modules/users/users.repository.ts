@@ -4,6 +4,7 @@ import {
   UserRole,
   UserStatus,
 } from '../../generated/prisma/client.js';
+import { findIdsByUnaccentSearch } from '../../common/database/unaccent-search.js';
 import {
   type PaginationQuery,
   toSkipTake,
@@ -93,12 +94,15 @@ export class UsersRepository {
     const where: Prisma.UserWhereInput = {
       role: filter.role,
       status: filter.status,
+      // Tìm theo tên, email, SĐT, không dấu.
       ...(filter.search && {
-        OR: [
-          { name: { contains: filter.search, mode: 'insensitive' } },
-          { email: { contains: filter.search, mode: 'insensitive' } },
-          { phone: { contains: filter.search } },
-        ],
+        id: {
+          in: await findIdsByUnaccentSearch(
+            this.prisma,
+            'users',
+            filter.search,
+          ),
+        },
       }),
     };
     const [items, total] = await this.prisma.$transaction([

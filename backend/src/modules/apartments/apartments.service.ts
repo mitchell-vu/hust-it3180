@@ -11,11 +11,13 @@ import {
 } from '../../common/pagination/pagination.js';
 import { toApartmentResponse } from './apartments.mapper.js';
 import { ApartmentsRepository } from './apartments.repository.js';
-import type {
-  ApartmentResponse,
-  CreateApartment,
-  ListApartmentsQuery,
-  UpdateApartment,
+import {
+  type ApartmentResponse,
+  type CreateApartment,
+  type ListApartmentsQuery,
+  needsOwner,
+  OWNER_REQUIRED_MESSAGE,
+  type UpdateApartment,
 } from './apartments.schemas.js';
 
 const apartmentNotFound = () =>
@@ -76,6 +78,26 @@ export class ApartmentsService {
   }
 
   async update(id: string, input: UpdateApartment): Promise<ApartmentResponse> {
+    // Quy tắc "căn đang sử dụng phải có chủ" xét trên trạng thái sau khi sửa (body chỉ có một phần).
+    if (input.status !== undefined || input.ownerName !== undefined) {
+      const current = await this.apartments.findById(id);
+      if (!current) throw apartmentNotFound();
+      const next = {
+        status: input.status ?? current.status,
+        ownerName:
+          input.ownerName === undefined ? current.ownerName : input.ownerName,
+      };
+      if (needsOwner(next)) {
+        throw new AppException(
+          ErrorCode.VALIDATION_FAILED,
+          'Dữ liệu không hợp lệ.',
+          HttpStatus.BAD_REQUEST,
+          {
+            ownerName: OWNER_REQUIRED_MESSAGE,
+          },
+        );
+      }
+    }
     const apartment = await this.apartments
       .update(id, input)
       .catch(mapWriteError);

@@ -117,3 +117,39 @@ describe('apartment schemas', () => {
     expect(updateApartmentSchema.safeParse({}).success).toBe(false);
   });
 });
+
+describe('owner rule', () => {
+  const repo = { update: vi.fn(), findById: vi.fn() };
+  const service = new ApartmentsService(repo as never);
+
+  it('requires an owner when creating an occupied or rented apartment', () => {
+    const result = createApartmentSchema.safeParse({
+      code: 'A',
+      floor: 1,
+      area: 50,
+      status: 'occupied',
+    });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.path).toEqual(['ownerName']);
+  });
+
+  it('checks the merged state on update', async () => {
+    repo.findById.mockResolvedValue(row); // vacant, no owner
+    await expect(
+      service.update(row.id, { status: 'rented' }),
+    ).rejects.toMatchObject({
+      code: ErrorCode.VALIDATION_FAILED,
+      errors: { ownerName: expect.any(String) },
+    });
+    expect(repo.update).not.toHaveBeenCalled();
+
+    repo.update.mockResolvedValue({
+      ...row,
+      status: 'rented',
+      ownerName: 'Ngô B',
+    });
+    await expect(
+      service.update(row.id, { status: 'rented', ownerName: 'Ngô B' }),
+    ).resolves.toMatchObject({ status: 'rented' });
+  });
+});

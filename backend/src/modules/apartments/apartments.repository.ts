@@ -4,6 +4,7 @@ import type {
   ApartmentStatus,
   Prisma,
 } from '../../generated/prisma/client.js';
+import { findIdsByUnaccentSearch } from '../../common/database/unaccent-search.js';
 import {
   type PaginationQuery,
   toSkipTake,
@@ -43,12 +44,15 @@ export class ApartmentsRepository {
     const where: Prisma.ApartmentWhereInput = {
       status: filter.status,
       floor: filter.floor,
+      // Tìm theo mã căn, tên hoặc SĐT chủ sở hữu, không dấu.
       ...(filter.search && {
-        OR: [
-          { code: { contains: filter.search, mode: 'insensitive' } },
-          { ownerName: { contains: filter.search, mode: 'insensitive' } },
-          { ownerPhone: { contains: filter.search } },
-        ],
+        id: {
+          in: await findIdsByUnaccentSearch(
+            this.prisma,
+            'apartments',
+            filter.search,
+          ),
+        },
       }),
     };
     // Thêm id làm khoá phụ để thứ tự ổn định giữa các trang khi giá trị sắp xếp trùng nhau.

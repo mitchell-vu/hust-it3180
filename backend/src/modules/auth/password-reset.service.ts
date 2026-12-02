@@ -34,7 +34,7 @@ const invalidOtp = () =>
 
 /**
  * Quên mật khẩu, 3 bước giống màn hình FE:
- * 1. email → gửi OTP 6 số (hết hạn 10 phút, tối đa 5 lần thử).
+ * 1. email → gửi OTP 6 số (hết hạn 10 phút, tối đa 5 lần thử). Email lạ / bị khoá: không gửi gì, trả về như thường.
  * 2. email + OTP đúng → reset token ngẫu nhiên, dùng một lần, hết hạn 15 phút.
  * 3. reset token + mật khẩu mới → đổi mật khẩu, thu hồi mọi phiên đang đăng nhập.
  * Chỉ lưu hash của OTP và reset token.
@@ -49,26 +49,13 @@ export class PasswordResetService {
     private readonly tokens: TokenService,
   ) {}
 
+  /**
+   * Luôn kết thúc bình thường (route trả 204) dù email không tồn tại hay tài khoản bị khoá:
+   * người gọi không phân biệt được email nào có trong hệ thống. FE luôn chuyển sang bước nhập OTP.
+   */
   async requestOtp(email: string): Promise<void> {
     const user = await this.users.findByEmail(email);
-    // Hợp đồng với FE: báo rõ email không tồn tại (hệ thống nội bộ BQT, danh sách tài khoản không bí mật).
-    if (!user) {
-      throw new AppException(
-        ErrorCode.ACCOUNT_NOT_FOUND,
-        'Không tìm thấy tài khoản với email này.',
-        HttpStatus.NOT_FOUND,
-        {
-          email: 'Không tìm thấy tài khoản với email này.',
-        },
-      );
-    }
-    if (user.status === UserStatus.locked) {
-      throw new AppException(
-        ErrorCode.ACCOUNT_LOCKED,
-        'Tài khoản đã bị khoá. Vui lòng liên hệ quản trị viên.',
-        HttpStatus.FORBIDDEN,
-      );
-    }
+    if (!user || user.status === UserStatus.locked) return;
 
     const otp = randomInt(0, 10 ** OTP_LENGTH)
       .toString()

@@ -102,7 +102,7 @@ export class AuthController {
   @Throttle({ default: { limit: 3, ttl: ONE_MINUTE } })
   @ApiOperation({
     summary:
-      'Bước 1 quên mật khẩu: gửi OTP 6 số về email (v1.0: OTP in ra log server)',
+      'Bước 1 quên mật khẩu: gửi OTP 6 số về email (v1.0: OTP in ra log server). Luôn trả 204, kể cả email không tồn tại',
   })
   @ApiNoContentResponse()
   async forgotPassword(
