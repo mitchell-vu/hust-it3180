@@ -14,6 +14,8 @@ export interface LedgerRow {
   ownerName: string | null;
   area: number;
   due: number;
+  /** Phí gửi xe: số xe tính phí của căn trong kỳ. */
+  vehicles: { motorbike: number; car: number } | null;
   /** Tổng các giao dịch chưa bị huỷ. */
   paid: number;
   remaining: number;
@@ -29,6 +31,8 @@ export interface LedgerFee {
   type: FeeType;
   period: string;
   rate: number;
+  parkingMotorbikeRate: number | null;
+  parkingCarRate: number | null;
   dueDate: Date;
   description: string | null;
   createdAt: Date;
@@ -136,6 +140,13 @@ export const loadLedger = async (
           ownerName: charge.ownerName,
           area: charge.area.toNumber(),
           due: charge.due,
+          vehicles:
+            charge.motorbikeCount === null && charge.carCount === null
+              ? null
+              : {
+                  motorbike: charge.motorbikeCount ?? 0,
+                  car: charge.carCount ?? 0,
+                },
         },
         paidByCharge.get(charge.id) ?? 0,
         today,

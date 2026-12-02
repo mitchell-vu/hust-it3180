@@ -2,7 +2,19 @@ import { translateApiError } from "@/core/http/api-error";
 import { httpClient } from "@/core/http/http-client";
 import { fetchAllPages } from "@/core/http/paginate-all";
 import type { DebtRow, FeeReport, ReportApartment, ReportFilter, Statement } from "../models/billing-report.model";
-import type { Fee, FeeBase, FeeDraft, FeeRow, FeeSummary, FeeTotals, FeeType, Payment, PaymentDraft } from "../models/billing.model";
+import {
+    type Fee,
+    type FeeBase,
+    type FeeDraft,
+    type FeeRow,
+    type FeeSummary,
+    type FeeTotals,
+    type FeeType,
+    type ParkingRates,
+    type Payment,
+    type PaymentDraft,
+    hasNoRate,
+} from "../models/billing.model";
 import type { BillingRepository } from "./billing.repository";
 
 /* ---------- Dạng dữ liệu của API ---------- */
@@ -13,6 +25,7 @@ interface FeeBaseDto {
     type: FeeType;
     period: string;
     rate: number;
+    parkingRates: ParkingRates | null;
     dueDate: string;
     description: string | null;
 }
@@ -30,6 +43,7 @@ interface ChargeDto {
     ownerName: string | null;
     area: number;
     due: number;
+    vehicles: { motorbike: number; car: number } | null;
     paid: number;
     remaining: number;
     completed: boolean;
@@ -54,12 +68,13 @@ interface FeeDetailDto extends FeeSummaryDto {
 
 /* ---------- API → model ---------- */
 
-const toBase = ({ id, name, type, period, rate, dueDate, description }: FeeBaseDto): FeeBase => ({
+const toBase = ({ id, name, type, period, rate, parkingRates, dueDate, description }: FeeBaseDto): FeeBase => ({
     id,
     name,
     type,
     period,
     rate,
+    ...(parkingRates && { parkingRates }),
     dueDate,
     description: description ?? "",
 });
@@ -71,7 +86,12 @@ const toSummary = (dto: FeeSummaryDto): FeeSummary => ({
     paymentCount: dto.paymentCount,
 });
 
-const toRow = ({ ownerName, householdCode, ...row }: ChargeDto): FeeRow => ({ ...row, owner: ownerName ?? "", householdCode: householdCode ?? "" });
+const toRow = ({ ownerName, householdCode, vehicles, ...row }: ChargeDto): FeeRow => ({
+    ...row,
+    owner: ownerName ?? "",
+    householdCode: householdCode ?? "",
+    ...(vehicles && { vehicles }),
+});
 
 const toPayment = (dto: PaymentDto): Payment => ({
     id: dto.id,
@@ -89,7 +109,8 @@ const toBody = (draft: FeeDraft) => ({
     name: draft.name.trim(),
     type: draft.type,
     period: draft.period,
-    rate: Number(draft.rate),
+    // Phí gửi xe không có đơn giá trong đợt (backend dùng đơn giá gửi xe hiện hành).
+    rate: hasNoRate(draft.type) ? undefined : Number(draft.rate),
     dueDate: draft.dueDate,
     description: draft.description.trim(),
 });
@@ -129,6 +150,14 @@ export class ApiBillingRepository implements BillingRepository {
 
     async voidPayment(feeId: string, paymentId: string, reason: string): Promise<Payment> {
         return toPayment(await httpClient.post<PaymentDto>(`/fees/${feeId}/payments/${paymentId}/void`, { reason: reason.trim() }).catch(translateApiError()));
+    }
+
+    async getParkingRates(): Promise<ParkingRates> {
+        return httpClient.get<ParkingRates>("/settings/parking-rates");
+    }
+
+    async saveParkingRates(rates: ParkingRates): Promise<ParkingRates> {
+        return httpClient.put<ParkingRates>("/settings/parking-rates", rates).catch(translateApiError());
     }
 
     async feeReport(filter: ReportFilter): Promise<FeeReport> {

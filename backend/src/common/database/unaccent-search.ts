@@ -7,6 +7,7 @@ const SEARCHABLE = {
   users: ['name', 'email', 'phone'],
   households: ['code'],
   residents: ['name', 'identity', 'phone'],
+  vehicles: ['plate_key', 'owner_name'],
 } as const;
 
 export type SearchableTable = keyof typeof SEARCHABLE;

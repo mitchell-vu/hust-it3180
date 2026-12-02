@@ -1,8 +1,8 @@
 import type { FC } from "react";
-import { BarChartSquare02, Building07, CoinsHand, HomeLine, Passport, ReceiptCheck, UserCircle, Users01 } from "@untitledui/icons";
+import { BarChartSquare02, Building07, Car01, CoinsHand, HomeLine, Passport, ReceiptCheck, UserCircle, Users01 } from "@untitledui/icons";
 import type { Permission } from "@/features/auth";
 import { COLLECTIONS_PATH, FEES_PATH, REPORTS_PATH } from "@/features/billing";
-import { APARTMENTS_PATH, HOUSEHOLDS_PATH, RESIDENCY_PATH, RESIDENTS_PATH } from "@/features/resident-management";
+import { APARTMENTS_PATH, HOUSEHOLDS_PATH, RESIDENCY_PATH, RESIDENTS_PATH, VEHICLES_PATH } from "@/features/resident-management";
 import { USER_MANAGEMENT_PATH } from "@/features/user-management";
 
 export interface AppNavItem {
@@ -60,6 +60,13 @@ export const NAV_GROUPS: AppNavGroup[] = [
                 icon: Passport,
                 permission: "residents.manage",
                 description: "Đăng ký và tra cứu tạm trú, tạm vắng.",
+            },
+            {
+                label: "Phương tiện",
+                href: VEHICLES_PATH,
+                icon: Car01,
+                permission: "residents.manage",
+                description: "Xe máy, ô tô đăng ký gửi theo căn hộ; căn cứ tính phí gửi xe.",
             },
         ],
     },

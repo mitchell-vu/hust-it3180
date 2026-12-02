@@ -1,4 +1,4 @@
-import { Building07, DotsVertical, HomeLine, Passport, Pencil01, Plus, SearchLg, Trash01, Users01 } from "@untitledui/icons";
+import { Building07, Car01, DotsVertical, HomeLine, Passport, Pencil01, Plus, SearchLg, Trash01, Users01 } from "@untitledui/icons";
 import { ConfirmDialog } from "@/components/ui/modals/confirm-dialog";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton/skeleton";
@@ -17,6 +17,7 @@ import {
     householdDefinition,
     residentDefinition,
     stayDefinition,
+    vehicleDefinition,
 } from "../models/residence-fields";
 import type { ResidenceKind } from "../models/residence.model";
 import { residenceRepository } from "../resident-management.container";
@@ -29,6 +30,7 @@ const SKELETON_ROWS = ["loading-1", "loading-2", "loading-3", "loading-4", "load
 
 /** Mã, ngày, số: không xuống dòng giữa chừng (ví dụ "HK-001"). Tên và địa chỉ vẫn được xuống dòng. */
 const NOWRAP_KEYS = new Set([
+    "plate",
     "code",
     "apartmentId",
     "householdId",
@@ -44,7 +46,7 @@ const NOWRAP_KEYS = new Set([
     "end",
 ]);
 
-const icons = { apartments: Building07, households: HomeLine, residents: Users01, stays: Passport };
+const icons = { apartments: Building07, households: HomeLine, residents: Users01, stays: Passport, vehicles: Car01 };
 
 const ResidenceView = <K extends ResidenceKind>({ kind, definition }: { kind: K; definition: ResidenceDefinition<K> }) => {
     const vm = useResidenceViewModel(kind, definition, residenceRepository);
@@ -268,3 +270,4 @@ export const HouseholdsView = () => <ResidenceView kind="households" definition=
 export const ResidentsView = () => <ResidenceView kind="residents" definition={residentDefinition} />;
 
 export const ResidencyView = () => <ResidenceView kind="stays" definition={stayDefinition} />;
+export const VehiclesView = () => <ResidenceView kind="vehicles" definition={vehicleDefinition} />;

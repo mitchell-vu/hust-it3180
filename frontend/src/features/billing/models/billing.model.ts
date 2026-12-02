@@ -4,8 +4,20 @@ export const FEE_TYPES = {
     service: "Phí dịch vụ",
     management: "Phí quản lý",
     contribution: "Đóng góp tự nguyện",
+    parking: "Phí gửi xe",
 } as const;
 export type FeeType = keyof typeof FEE_TYPES;
+
+/** Loại khoản thu không nhập đơn giá trong đợt (phí gửi xe dùng đơn giá gửi xe cấu hình). */
+export const hasNoRate = (type: FeeType) => type === "parking";
+
+/** Đơn giá gửi xe theo tháng (đ/xe). Cấu hình được; mỗi đợt lưu lại đơn giá tại lúc lập. */
+export interface ParkingRates {
+    motorbike: number;
+    car: number;
+}
+export const DEFAULT_PARKING_RATES: ParkingRates = { motorbike: 70000, car: 1200000 };
+export type ParkingRatesDraft = Record<keyof ParkingRates, string>;
 
 export interface FeeDraft {
     name: string;
@@ -26,6 +38,8 @@ export interface FeeBase {
     /** Kỳ thu dạng `yyyy-mm`. */
     period: string;
     rate: number;
+    /** Chỉ phí gửi xe: đơn giá lúc lập đợt. */
+    parkingRates?: ParkingRates;
     dueDate: string;
     description: string;
 }
@@ -56,6 +70,8 @@ export interface FeeRow {
     owner: string;
     area: number;
     due: number;
+    /** Chỉ phí gửi xe: số xe tính phí của căn trong kỳ. */
+    vehicles?: { motorbike: number; car: number };
     paid: number;
     remaining: number;
     completed: boolean;
@@ -111,7 +127,9 @@ export const validateFee = (draft: FeeDraft, fees: Pick<FeeBase, "id" | "type" |
     else if (name.length > 120) errors.name = "Tên khoản thu tối đa 120 ký tự.";
     if (!Object.hasOwn(FEE_TYPES, type)) errors.type = "Chọn loại khoản thu.";
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(period)) errors.period = "Chọn tháng và năm của kỳ thu.";
-    if (!/^\d+$/.test(draft.rate) || !Number.isSafeInteger(rate) || rate <= 0) errors.rate = "Nhập số tiền nguyên dương.";
+    if (Object.hasOwn(FEE_TYPES, type) && hasNoRate(type)) {
+        // Phí gửi xe tính theo đơn giá gửi xe cấu hình, không nhập đơn giá trong đợt.
+    } else if (!/^\d+$/.test(draft.rate) || !Number.isSafeInteger(rate) || rate <= 0) errors.rate = "Nhập số tiền nguyên dương.";
     else if (type === "service" && (rate < 2500 || rate > 16500)) errors.rate = "Nhập đơn giá từ 2.500 đến 16.500 đ/m².";
     else if (type === "management" && rate < 7000) errors.rate = "Nhập đơn giá từ 7.000 đ/m².";
     if (!isCalendarDate(dueDate)) errors.dueDate = type === "contribution" ? "Chọn ngày kết thúc đợt." : "Chọn hạn nộp.";
@@ -121,7 +139,7 @@ export const validateFee = (draft: FeeDraft, fees: Pick<FeeBase, "id" | "type" |
         errors.period = "Loại phí này đã có đợt thu trong kỳ.";
     }
     if (Object.keys(errors).length) throw new ValidationError(errors);
-    return { name, type, period, rate, dueDate, description };
+    return { name, type, period, rate: hasNoRate(type) ? 0 : rate, dueDate, description };
 };
 
 export type StatusColor = "success" | "warning" | "error" | "gray";
@@ -156,4 +174,17 @@ export const validateVoidReason = (input: string) => {
     if (!reason) throw new ValidationError({ reason: "Nhập lý do huỷ giao dịch." });
     if (reason.length > 200) throw new ValidationError({ reason: "Lý do tối đa 200 ký tự." });
     return reason;
+};
+
+export const describeVehicles = (vehicles?: FeeRow["vehicles"]) =>
+    vehicles ? [vehicles.motorbike && `${vehicles.motorbike} xe máy`, vehicles.car && `${vehicles.car} ô tô`].filter(Boolean).join(" · ") : "";
+
+export const validateParkingRates = (draft: ParkingRatesDraft): ParkingRates => {
+    const errors: Partial<Record<keyof ParkingRates, string>> = {};
+    const values = { motorbike: Number(draft.motorbike.trim()), car: Number(draft.car.trim()) };
+    for (const key of ["motorbike", "car"] as const) {
+        if (!/^\d+$/.test(draft[key].trim()) || !Number.isSafeInteger(values[key]) || values[key] <= 0) errors[key] = "Nhập số tiền nguyên dương.";
+    }
+    if (Object.keys(errors).length) throw new ValidationError(errors);
+    return values;
 };

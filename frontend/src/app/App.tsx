@@ -11,6 +11,8 @@ import {
     RESIDENTS_PATH,
     ResidencyView,
     ResidentsView,
+    VEHICLES_PATH,
+    VehiclesView,
 } from "@/features/resident-management";
 import { USER_MANAGEMENT_PATH, UserManagementView } from "@/features/user-management";
 import { AppLayout } from "./app-layout";
@@ -47,6 +49,7 @@ const App = () => (
                     <Route path={HOUSEHOLDS_PATH} element={<HouseholdsView />} />
                     <Route path={RESIDENCY_PATH} element={<ResidencyView />} />
                     <Route path={RESIDENTS_PATH} element={<ResidentsView />} />
+                    <Route path={VEHICLES_PATH} element={<VehiclesView />} />
                 </Route>
 
                 <Route element={<RequirePermission permission="fees.manage" />}>

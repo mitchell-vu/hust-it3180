@@ -69,6 +69,12 @@ describe('FeesService', () => {
     updateFee: vi.fn(),
     recalculateDues: vi.fn(),
     deleteFee: vi.fn(),
+    createFee: vi.fn(),
+    createCharges: vi.fn(),
+    getParkingRates: vi.fn(),
+    apartmentsForParking: vi.fn(),
+    createParkingCharges: vi.fn(),
+    deleteCharges: vi.fn(),
   };
   const service = new FeesService(repo as never);
 
@@ -80,6 +86,10 @@ describe('FeesService', () => {
     repo.findById.mockResolvedValue(fee());
     repo.periodTaken.mockResolvedValue(false);
     repo.paymentCount.mockResolvedValue(0);
+    repo.createFee.mockImplementation(async (data: Record<string, unknown>) =>
+      fee({ ...data, id: FEE_ID }),
+    );
+    repo.getParkingRates.mockResolvedValue({ motorbike: 70000, car: 1200000 });
   });
 
   it('refuses a second mandatory fee of the same type in a period (after taking the period lock)', async () => {
@@ -199,5 +209,87 @@ describe('FeesService', () => {
     await expect(
       service.voidPayment(FEE_ID, 'p', 'Nhập nhầm', actorId),
     ).rejects.toMatchObject({ code: ErrorCode.PAYMENT_NOT_FOUND });
+  });
+
+  it('creates a parking fee without a rate, snapshotting the current parking rates', async () => {
+    const input = createFeeSchema.parse({
+      name: 'Phí gửi xe',
+      type: 'parking',
+      period: '2026-11',
+      dueDate: '2026-12-15',
+    });
+    repo.apartmentsForParking.mockResolvedValue([
+      { id: 'a', vehicles: { motorbike: 1, car: 1 } },
+    ]);
+    vi.spyOn(service, 'findOne').mockResolvedValue({} as never);
+    await service.create(input, actorId);
+    expect(repo.createFee).toHaveBeenCalledWith(
+      expect.objectContaining({
+        rate: 0,
+        parkingMotorbikeRate: 70000,
+        parkingCarRate: 1200000,
+      }),
+      actorId,
+      tx,
+    );
+    expect(repo.createParkingCharges).toHaveBeenCalledWith(
+      FEE_ID,
+      { motorbike: 70000, car: 1200000 },
+      expect.any(Array),
+      tx,
+    );
+  });
+
+  it('refuses a parking fee when no vehicle is parked in the period', async () => {
+    const input = createFeeSchema.parse({
+      name: 'Phí gửi xe',
+      type: 'parking',
+      period: '2026-11',
+      dueDate: '2026-12-15',
+    });
+    repo.apartmentsForParking.mockResolvedValue([]);
+    await expect(service.create(input, actorId)).rejects.toMatchObject({
+      code: ErrorCode.FEE_NO_VEHICLES,
+    });
+  });
+
+  it('asks for a rate when turning a parking fee into a fee priced per m²', async () => {
+    repo.findById.mockResolvedValue(
+      fee({
+        type: 'parking',
+        rate: 0,
+        parkingMotorbikeRate: 70000,
+        parkingCarRate: 1200000,
+      }),
+    );
+    await expect(
+      service.update(FEE_ID, { type: 'service' }),
+    ).rejects.toMatchObject({ errors: { rate: expect.any(String) } });
+  });
+
+  it('regenerates the charges of a parking fee when its period changes, keeping its rates', async () => {
+    repo.findById.mockResolvedValue(
+      fee({
+        type: 'parking',
+        rate: 0,
+        parkingMotorbikeRate: 80000,
+        parkingCarRate: 1000000,
+      }),
+    );
+    repo.apartmentsForParking.mockResolvedValue([
+      { id: 'a', vehicles: { motorbike: 2, car: 0 } },
+    ]);
+    vi.spyOn(service, 'findOne').mockResolvedValue({} as never);
+    await service.update(FEE_ID, {
+      period: '2026-12',
+      dueDate: new Date('2027-01-15T00:00:00Z'),
+    });
+    expect(repo.deleteCharges).toHaveBeenCalledWith(FEE_ID, tx);
+    expect(repo.createParkingCharges).toHaveBeenCalledWith(
+      FEE_ID,
+      { motorbike: 80000, car: 1000000 },
+      expect.any(Array),
+      tx,
+    );
   });
 });

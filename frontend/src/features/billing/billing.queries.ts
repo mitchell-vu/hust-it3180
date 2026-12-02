@@ -5,6 +5,7 @@ export const billingKeys = {
     all: ["billing"] as const,
     fees: () => [...billingKeys.all, "fees"] as const,
     fee: (id: string) => [...billingKeys.all, "fee", id] as const,
+    parkingRates: () => [...billingKeys.all, "parking-rates"] as const,
     feeReport: (filter: ReportFilter) => [...billingKeys.all, "reports", "fees", filter] as const,
     debtReport: (filter: ReportFilter) => [...billingKeys.all, "reports", "debts", filter] as const,
     reportApartments: () => [...billingKeys.all, "reports", "apartments"] as const,

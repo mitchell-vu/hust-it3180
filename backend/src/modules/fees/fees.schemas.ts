@@ -27,12 +27,13 @@ const feeFields = {
   type: typeSchema,
   /** Kỳ thu YYYY-MM. */
   period: periodSchema,
-  /** Phí bắt buộc: đơn giá đ/m². Đóng góp: mức gợi ý (đ). */
+  /** Phí bắt buộc: đơn giá đ/m². Đóng góp: mức gợi ý (đ). Phí gửi xe: bỏ trống (dùng đơn giá gửi xe). */
   rate: z
     .number({ error: 'Nhập số tiền nguyên dương.' })
     .int('Nhập số tiền nguyên dương.')
     .positive('Nhập số tiền nguyên dương.')
-    .max(100_000_000, 'Số tiền quá lớn.'),
+    .max(100_000_000, 'Số tiền quá lớn.')
+    .optional(),
   /** Hạn nộp YYYY-MM-DD; với đóng góp là ngày kết thúc đợt. */
   dueDate: dateOnlySchema('Chọn hạn nộp.'),
   description: optionalText(
@@ -43,9 +44,12 @@ const feeFields = {
 export interface FeeRuleInput {
   type: FeeType;
   period: string;
-  rate: number;
+  rate?: number;
   dueDate: Date;
 }
+
+/** Loại khoản thu không nhập đơn giá trong đợt. */
+export const hasNoRate = (type: FeeType) => type === 'parking';
 
 /**
  * Quy tắc giữa các trường, dùng cho tạo mới (trong schema) và cập nhật (trong service, trên dữ liệu đã gộp):
@@ -58,9 +62,12 @@ export const feeRuleErrors = ({
   dueDate,
 }: FeeRuleInput): FieldErrors => {
   const errors: FieldErrors = {};
-  if (type === 'service' && (rate < 2500 || rate > 16500))
+  if (hasNoRate(type)) {
+    // Phí gửi xe tính theo đơn giá gửi xe cấu hình, không nhập đơn giá trong đợt.
+  } else if (rate === undefined) errors.rate = 'Nhập số tiền nguyên dương.';
+  else if (type === 'service' && (rate < 2500 || rate > 16500))
     errors.rate = 'Nhập đơn giá từ 2.500 đến 16.500 đ/m².';
-  if (type === 'management' && rate < 7000)
+  else if (type === 'management' && rate < 7000)
     errors.rate = 'Nhập đơn giá từ 7.000 đ/m².';
   if (PERIOD.test(period) && dueDate < new Date(`${period}-01T00:00:00.000Z`)) {
     errors.dueDate = 'Hạn nộp phải từ ngày đầu kỳ thu trở đi.';
@@ -136,6 +143,10 @@ export const feeBaseSchema = z.object({
   type: z.enum(FeeType),
   period: z.string(),
   rate: z.number().int(),
+  /** Phí gửi xe: đơn giá (đ/xe/tháng) lúc lập đợt. Loại khác: null. */
+  parkingRates: z
+    .object({ motorbike: z.number().int(), car: z.number().int() })
+    .nullable(),
   dueDate: z.iso.date(),
   description: z.string().nullable(),
   createdAt: z.iso.datetime(),
@@ -158,6 +169,10 @@ export const chargeResponseSchema = z.object({
   ownerName: z.string().nullable(),
   area: z.number(),
   due: z.number().int(),
+  /** Phí gửi xe: số xe tính phí của căn trong kỳ. Loại khác: null. */
+  vehicles: z
+    .object({ motorbike: z.number().int(), car: z.number().int() })
+    .nullable(),
   paid: z.number().int(),
   remaining: z.number().int(),
   completed: z.boolean(),
@@ -186,3 +201,21 @@ export type FeeDetailResponse = z.infer<typeof feeDetailResponseSchema>;
 
 export const feeListResponseSchema = paginatedSchema(feeSummaryResponseSchema);
 export const syncChargesResponseSchema = z.object({ added: z.number().int() });
+
+/* ---------- Đơn giá gửi xe ---------- */
+
+const parkingRateField = z
+  .number({ error: 'Nhập số tiền nguyên dương.' })
+  .int('Nhập số tiền nguyên dương.')
+  .positive('Nhập số tiền nguyên dương.')
+  .max(100_000_000, 'Số tiền quá lớn.');
+
+export const parkingRatesSchema = z.object({
+  motorbike: parkingRateField,
+  car: parkingRateField,
+});
+export type ParkingRates = z.infer<typeof parkingRatesSchema>;
+export const DEFAULT_PARKING_RATES: ParkingRates = {
+  motorbike: 70_000,
+  car: 1_200_000,
+};

@@ -3,6 +3,7 @@ import type { FeeType, Prisma } from '../../generated/prisma/client.js';
 import type { Tx } from '../../common/database/transaction.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { computeDue, loadLedger, type LedgerFee } from './fee-ledger.js';
+import { DEFAULT_PARKING_RATES } from './fees.schemas.js';
 
 export const PAYMENT_INCLUDE = {
   charge: { select: { apartmentId: true, feeId: true } },
@@ -18,7 +19,19 @@ export interface FeeData {
   rate: number;
   dueDate: Date;
   description: string | null;
+  /** Chỉ phí gửi xe: đơn giá chụp lại lúc lập đợt. */
+  parkingMotorbikeRate?: number | null;
+  parkingCarRate?: number | null;
 }
+
+/** Ngày đầu và cuối của kỳ `YYYY-MM` (dạng nửa đêm UTC như cột DATE). */
+export const periodBounds = (period: string) => {
+  const [year, month] = period.split('-').map(Number);
+  return {
+    first: new Date(Date.UTC(year!, month! - 1, 1)),
+    last: new Date(Date.UTC(year!, month!, 0)),
+  };
+};
 
 @Injectable()
 export class FeesRepository {
@@ -112,6 +125,100 @@ export class FeesRepository {
       skipDuplicates: true,
     });
     return count;
+  }
+
+  /**
+   * Căn có phương tiện gửi trong kỳ, kèm số xe máy / ô tô. Tính **tròn tháng**: xe bắt đầu gửi trước cuối
+   * tháng và chưa ngừng gửi trước đầu tháng thì tính cả tháng.
+   */
+  async apartmentsForParking(period: string, excludeIds: string[], db: Tx) {
+    const { first, last } = periodBounds(period);
+    const vehicles = await db.vehicle.findMany({
+      where: {
+        startDate: { lte: last },
+        OR: [{ endDate: null }, { endDate: { gte: first } }],
+        ...(excludeIds.length && { apartmentId: { notIn: excludeIds } }),
+      },
+      select: { apartmentId: true, type: true },
+    });
+    const counts = new Map<string, { motorbike: number; car: number }>();
+    for (const { apartmentId, type } of vehicles) {
+      const count = counts.get(apartmentId) ?? { motorbike: 0, car: 0 };
+      count[type] += 1;
+      counts.set(apartmentId, count);
+    }
+    if (!counts.size) return [];
+    const apartments = await db.apartment.findMany({
+      where: { id: { in: [...counts.keys()] } },
+      select: {
+        id: true,
+        code: true,
+        area: true,
+        ownerName: true,
+        households: {
+          select: { code: true },
+          orderBy: { code: 'asc' },
+          take: 1,
+        },
+      },
+      orderBy: { code: 'asc' },
+    });
+    return apartments.map((apartment) => ({
+      ...apartment,
+      vehicles: counts.get(apartment.id)!,
+    }));
+  }
+
+  /** Phí gửi xe: số phải thu = số xe máy × đơn giá xe máy + số ô tô × đơn giá ô tô. */
+  async createParkingCharges(
+    feeId: string,
+    rates: { motorbike: number; car: number },
+    apartments: Awaited<ReturnType<FeesRepository['apartmentsForParking']>>,
+    db: Tx,
+  ): Promise<number> {
+    const { count } = await db.feeCharge.createMany({
+      data: apartments.map((apartment) => ({
+        feeId,
+        apartmentId: apartment.id,
+        apartmentCode: apartment.code,
+        householdCode: apartment.households[0]?.code ?? null,
+        ownerName: apartment.ownerName,
+        area: apartment.area,
+        due:
+          apartment.vehicles.motorbike * rates.motorbike +
+          apartment.vehicles.car * rates.car,
+        motorbikeCount: apartment.vehicles.motorbike,
+        carCount: apartment.vehicles.car,
+      })),
+      skipDuplicates: true,
+    });
+    return count;
+  }
+
+  /** Xoá mọi dòng phải thu của đợt (chỉ dùng khi đợt chưa có giao dịch, để lập lại). */
+  async deleteCharges(feeId: string, db: Tx): Promise<void> {
+    await db.feeCharge.deleteMany({ where: { feeId } });
+  }
+
+  async getParkingRates(
+    db: Tx = this.prisma,
+  ): Promise<{ motorbike: number; car: number }> {
+    const row = await db.parkingRate.findUnique({ where: { id: 1 } });
+    return row
+      ? { motorbike: row.motorbike, car: row.car }
+      : DEFAULT_PARKING_RATES;
+  }
+
+  async saveParkingRates(
+    rates: { motorbike: number; car: number },
+    updatedById: string,
+  ) {
+    const row = await this.prisma.parkingRate.upsert({
+      where: { id: 1 },
+      create: { id: 1, ...rates, updatedById },
+      update: { ...rates, updatedById },
+    });
+    return { motorbike: row.motorbike, car: row.car };
   }
 
   async chargedApartmentIds(feeId: string, db: Tx): Promise<string[]> {

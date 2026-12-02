@@ -1,4 +1,12 @@
-import { type ResidenceDefinition, apartmentDefinition, displayField, householdDefinition, residentDefinition, stayDefinition } from "./residence-fields";
+import {
+    type ResidenceDefinition,
+    apartmentDefinition,
+    displayField,
+    householdDefinition,
+    residentDefinition,
+    stayDefinition,
+    vehicleDefinition,
+} from "./residence-fields";
 import type { ResidenceHistoryEntry, ResidenceKind, ResidenceRecord, ResidenceSnapshot } from "./residence.model";
 
 const describe = <K extends ResidenceKind>(
@@ -55,6 +63,8 @@ export const describeHistory = (entries: ResidenceHistoryEntry[], data: Residenc
                 return { ...entry, text: describe(householdDefinition, labels, change.before, change.after) };
             case "stays":
                 return { ...entry, text: describe(stayDefinition, labels, change.before, change.after) };
+            case "vehicles":
+                return { ...entry, text: describe(vehicleDefinition, labels, change.before, change.after) };
             case "residents":
                 return { ...entry, text: describe(residentDefinition, labels, change.before, change.after) };
         }

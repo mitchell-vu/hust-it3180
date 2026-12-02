@@ -13,13 +13,26 @@ import {
     validateHousehold,
     validateResident,
     validateStay,
+    validateVehicle,
 } from "../models/residence.validation";
 import type { ResidenceRepository } from "../repositories/residence.repository";
 import { residenceKeys } from "../residence.queries";
 
 /** Kiểm tra sớm ở client (trùng mã, chủ hộ…) trên dữ liệu đang có; backend kiểm tra lại khi lưu. */
-const validators = { apartments: validateApartment, households: validateHousehold, residents: validateResident, stays: validateStay };
-const removalChecks = { apartments: assertApartmentRemovable, households: assertHouseholdRemovable, residents: assertResidentRemovable, stays: undefined };
+const validators = {
+    apartments: validateApartment,
+    households: validateHousehold,
+    residents: validateResident,
+    stays: validateStay,
+    vehicles: validateVehicle,
+};
+const removalChecks = {
+    apartments: assertApartmentRemovable,
+    households: assertHouseholdRemovable,
+    residents: assertResidentRemovable,
+    stays: undefined,
+    vehicles: undefined,
+};
 
 const validateDraft = <K extends ResidenceKind>(kind: K, draft: ResidenceDraft<K>, id: string | undefined, data: ResidenceSnapshot) =>
     (validators[kind] as (record: ResidenceRecord<K>, snapshot: ResidenceSnapshot) => void)({ ...draft, id: id ?? "" } as ResidenceRecord<K>, data);

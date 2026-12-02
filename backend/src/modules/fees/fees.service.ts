@@ -18,6 +18,8 @@ import {
   type CreateFee,
   type FeeDetailResponse,
   feeRuleErrors,
+  hasNoRate,
+  type ParkingRates,
   type FeeSummaryResponse,
   type ListFeesQuery,
   type PaymentResponse,
@@ -69,54 +71,79 @@ export class FeesService {
     return toFeeDetail(fee, await this.fees.paymentsOf(id, db));
   }
 
-  /** Lập đợt: ghi một dòng phải thu cho **mọi** căn hộ (kể cả căn chưa có hộ khẩu: chủ sở hữu vẫn đóng phí theo m²). */
+  /**
+   * Lập đợt và ghi dòng phải thu:
+   *  - phí dịch vụ / quản lý / đóng góp: **mọi** căn hộ (kể cả căn chưa có hộ khẩu: chủ sở hữu vẫn đóng phí theo m²);
+   *  - phí gửi xe: chỉ căn có phương tiện gửi trong kỳ, theo đơn giá gửi xe hiện hành (chụp lại vào đợt).
+   */
   async create(input: CreateFee, actorId: string): Promise<FeeDetailResponse> {
     return this.fees.transaction(async (tx) => {
       await this.assertPeriodFree(input.type, input.period, undefined, tx);
-      const apartments = await this.fees.apartmentsForCharges([], tx);
-      if (!apartments.length) {
-        throw new AppException(
-          ErrorCode.FEE_NO_APARTMENTS,
-          'Cần có căn hộ trước khi lập đợt thu.',
-          HttpStatus.CONFLICT,
-        );
-      }
+      const parkingRates =
+        input.type === 'parking' ? await this.fees.getParkingRates(tx) : null;
       const fee = await this.fees.createFee(
-        { ...input, description: input.description ?? null },
+        {
+          name: input.name,
+          type: input.type,
+          period: input.period,
+          rate: hasNoRate(input.type) ? 0 : input.rate!,
+          dueDate: input.dueDate,
+          description: input.description ?? null,
+          parkingMotorbikeRate: parkingRates?.motorbike ?? null,
+          parkingCarRate: parkingRates?.car ?? null,
+        },
         actorId,
         tx,
       );
-      await this.fees.createCharges(fee.id, fee, apartments, tx);
+      await this.generateCharges(
+        fee.id,
+        fee.type,
+        fee.period,
+        fee.rate,
+        parkingRates,
+        tx,
+      );
       return this.findOne(fee.id, tx);
     });
   }
 
   /**
-   * Đợt đã có giao dịch (kể cả đã huỷ) chỉ sửa được tên, hạn nộp, mô tả. Đổi đơn giá / loại khi chưa có
-   * giao dịch thì tính lại số phải thu của mọi căn.
+   * Đợt đã có giao dịch (kể cả đã huỷ) chỉ sửa được tên, hạn nộp, mô tả. Khi chưa có giao dịch:
+   * đổi loại (hoặc đổi kỳ của phí gửi xe) thì lập lại danh sách phải thu; đổi đơn giá theo m² thì tính lại.
    */
   async update(id: string, input: UpdateFee): Promise<FeeDetailResponse> {
     return this.fees.transaction(async (tx) => {
       const current = await this.fees.findById(id, tx);
       if (!current) throw feeNotFound();
+      const type = input.type ?? current.type;
+      const typeChanged = type !== current.type;
+      // Đổi từ phí gửi xe sang loại có đơn giá thì phải nhập đơn giá mới (đơn giá cũ = 0).
+      const rate = hasNoRate(type)
+        ? 0
+        : (input.rate ?? (hasNoRate(current.type) ? undefined : current.rate));
+      const rules = feeRuleErrors({
+        type,
+        period: input.period ?? current.period,
+        rate,
+        dueDate: input.dueDate ?? current.dueDate,
+      });
+      if (Object.keys(rules).length) throw validationFailed(rules);
       const next: FeeData = {
         name: input.name ?? current.name,
-        type: input.type ?? current.type,
+        type,
         period: input.period ?? current.period,
-        rate: input.rate ?? current.rate,
+        rate: rate!,
         dueDate: input.dueDate ?? current.dueDate,
         description:
           input.description === undefined
             ? current.description
             : input.description,
       };
-      const errors = feeRuleErrors(next);
-      if (Object.keys(errors).length) throw validationFailed(errors);
 
-      const pricingChanged =
-        next.type !== current.type || next.rate !== current.rate;
+      const periodChanged = next.period !== current.period;
+      const rateChanged = next.rate !== current.rate;
       if (
-        (pricingChanged || next.period !== current.period) &&
+        (typeChanged || rateChanged || periodChanged) &&
         (await this.fees.paymentCount(id, tx)) > 0
       ) {
         throw new AppException(
@@ -125,12 +152,39 @@ export class FeesService {
           HttpStatus.CONFLICT,
         );
       }
-      if (next.type !== current.type || next.period !== current.period)
+      if (typeChanged || periodChanged)
         await this.assertPeriodFree(next.type, next.period, id, tx);
 
-      await this.fees.updateFee(id, next, tx);
-      if (pricingChanged)
-        await this.fees.recalculateDues(id, next.type, next.rate, tx);
+      if (typeChanged || (next.type === 'parking' && periodChanged)) {
+        // Đổi sang phí gửi xe: lấy đơn giá hiện hành; phí gửi xe đổi kỳ: giữ đơn giá đã chụp.
+        const parkingRates =
+          next.type !== 'parking'
+            ? null
+            : typeChanged ||
+                current.parkingMotorbikeRate === null ||
+                current.parkingCarRate === null
+              ? await this.fees.getParkingRates(tx)
+              : {
+                  motorbike: current.parkingMotorbikeRate,
+                  car: current.parkingCarRate,
+                };
+        next.parkingMotorbikeRate = parkingRates?.motorbike ?? null;
+        next.parkingCarRate = parkingRates?.car ?? null;
+        await this.fees.updateFee(id, next, tx);
+        await this.fees.deleteCharges(id, tx);
+        await this.generateCharges(
+          id,
+          next.type,
+          next.period,
+          next.rate,
+          parkingRates,
+          tx,
+        );
+      } else {
+        await this.fees.updateFee(id, next, tx);
+        if (rateChanged)
+          await this.fees.recalculateDues(id, next.type, next.rate, tx);
+      }
       return this.findOne(id, tx);
     });
   }
@@ -149,21 +203,50 @@ export class FeesService {
     });
   }
 
-  /** Thêm vào đợt các căn hộ được tạo sau khi lập đợt. */
+  /**
+   * Thêm vào đợt các căn chưa có dòng phải thu: căn hộ tạo sau khi lập đợt, hoặc (phí gửi xe) căn mới
+   * đăng ký xe trong kỳ. Phí gửi xe dùng đơn giá đã chụp của đợt.
+   */
   async syncCharges(id: string): Promise<{ added: number }> {
     return this.fees.transaction(async (tx) => {
       const fee = await this.fees.findById(id, tx);
       if (!fee) throw feeNotFound();
-      const apartments = await this.fees.apartmentsForCharges(
-        await this.fees.chargedApartmentIds(id, tx),
-        tx,
-      );
+      const charged = await this.fees.chargedApartmentIds(id, tx);
+      if (fee.type === 'parking') {
+        const apartments = await this.fees.apartmentsForParking(
+          fee.period,
+          charged,
+          tx,
+        );
+        const rates =
+          fee.parkingMotorbikeRate === null || fee.parkingCarRate === null
+            ? await this.fees.getParkingRates(tx)
+            : { motorbike: fee.parkingMotorbikeRate, car: fee.parkingCarRate };
+        return {
+          added: apartments.length
+            ? await this.fees.createParkingCharges(id, rates, apartments, tx)
+            : 0,
+        };
+      }
+      const apartments = await this.fees.apartmentsForCharges(charged, tx);
       return {
         added: apartments.length
           ? await this.fees.createCharges(id, fee, apartments, tx)
           : 0,
       };
     });
+  }
+
+  getParkingRates(): Promise<ParkingRates> {
+    return this.fees.getParkingRates();
+  }
+
+  /** Đơn giá mới áp dụng cho các đợt phí gửi xe lập sau đó; đợt đã lập giữ đơn giá lúc lập. */
+  saveParkingRates(
+    rates: ParkingRates,
+    actorId: string,
+  ): Promise<ParkingRates> {
+    return this.fees.saveParkingRates(rates, actorId);
   }
 
   /**
@@ -238,6 +321,43 @@ export class FeesService {
       }
       return toPaymentResponse((await this.fees.findPayment(paymentId, tx))!);
     });
+  }
+
+  /** Lập danh sách phải thu theo loại khoản thu (xem `create`). Không có dòng nào thì không lập được đợt. */
+  private async generateCharges(
+    feeId: string,
+    type: FeeData['type'],
+    period: string,
+    rate: number,
+    parkingRates: ParkingRates | null,
+    tx: Tx,
+  ) {
+    if (type === 'parking') {
+      const apartments = await this.fees.apartmentsForParking(period, [], tx);
+      if (!apartments.length) {
+        throw new AppException(
+          ErrorCode.FEE_NO_VEHICLES,
+          'Chưa có phương tiện gửi trong kỳ này.',
+          HttpStatus.CONFLICT,
+        );
+      }
+      await this.fees.createParkingCharges(
+        feeId,
+        parkingRates!,
+        apartments,
+        tx,
+      );
+      return;
+    }
+    const apartments = await this.fees.apartmentsForCharges([], tx);
+    if (!apartments.length) {
+      throw new AppException(
+        ErrorCode.FEE_NO_APARTMENTS,
+        'Cần có căn hộ trước khi lập đợt thu.',
+        HttpStatus.CONFLICT,
+      );
+    }
+    await this.fees.createCharges(feeId, { type, rate }, apartments, tx);
   }
 
   private async assertPeriodFree(
