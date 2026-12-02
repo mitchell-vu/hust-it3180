@@ -3,6 +3,7 @@ import type { Prisma } from '../../generated/prisma/client.js';
 import { lockRow, type Tx } from '../../common/database/transaction.js';
 import {
   AppException,
+  type FieldErrors,
   validationFailed,
 } from '../../common/errors/app.exception.js';
 import { ErrorCode } from '../../common/errors/error-codes.js';
@@ -19,6 +20,8 @@ import {
   type FeeDetailResponse,
   feeRuleErrors,
   hasNoRate,
+  isUtility,
+  type UtilityAmounts,
   type ParkingRates,
   type FeeSummaryResponse,
   type ListFeesQuery,
@@ -74,7 +77,8 @@ export class FeesService {
   /**
    * Lập đợt và ghi dòng phải thu:
    *  - phí dịch vụ / quản lý / đóng góp: **mọi** căn hộ (kể cả căn chưa có hộ khẩu: chủ sở hữu vẫn đóng phí theo m²);
-   *  - phí gửi xe: chỉ căn có phương tiện gửi trong kỳ, theo đơn giá gửi xe hiện hành (chụp lại vào đợt).
+   *  - phí gửi xe: chỉ căn có phương tiện gửi trong kỳ, theo đơn giá gửi xe hiện hành (chụp lại vào đợt);
+   *  - thu hộ điện / nước / internet: chưa có dòng nào, số tiền từng căn nhập sau (`setUtilityAmounts`).
    */
   async create(input: CreateFee, actorId: string): Promise<FeeDetailResponse> {
     return this.fees.transaction(async (tx) => {
@@ -155,6 +159,7 @@ export class FeesService {
       if (typeChanged || periodChanged)
         await this.assertPeriodFree(next.type, next.period, id, tx);
 
+      // Thu hộ đổi kỳ: giữ số tiền đã nhập.
       if (typeChanged || (next.type === 'parking' && periodChanged)) {
         // Đổi sang phí gửi xe: lấy đơn giá hiện hành; phí gửi xe đổi kỳ: giữ đơn giá đã chụp.
         const parkingRates =
@@ -211,6 +216,8 @@ export class FeesService {
     return this.fees.transaction(async (tx) => {
       const fee = await this.fees.findById(id, tx);
       if (!fee) throw feeNotFound();
+      // Thu hộ: không có "căn mới", số tiền từng căn nhập tay.
+      if (isUtility(fee.type)) return { added: 0 };
       const charged = await this.fees.chargedApartmentIds(id, tx);
       if (fee.type === 'parking') {
         const apartments = await this.fees.apartmentsForParking(
@@ -234,6 +241,100 @@ export class FeesService {
           ? await this.fees.createCharges(id, fee, apartments, tx)
           : 0,
       };
+    });
+  }
+
+  /**
+   * Thu hộ (UC-V08 / UC-V09): lưu số tiền từng căn theo thông báo của nhà cung cấp, thay cho danh sách cũ.
+   * Căn không có trong danh sách = không phát sinh. Căn đã nộp tiền thì không sửa hay bỏ được số tiền.
+   * Lỗi trả về theo id căn hộ (`errors[apartmentId]`).
+   */
+  async setUtilityAmounts(
+    id: string,
+    input: UtilityAmounts,
+  ): Promise<FeeDetailResponse> {
+    return this.fees.transaction(async (tx) => {
+      const fee = await this.fees.findById(id, tx);
+      if (!fee) throw feeNotFound();
+      if (!isUtility(fee.type)) {
+        throw new AppException(
+          ErrorCode.FEE_NOT_UTILITY,
+          'Chỉ nhập số tiền cho khoản thu hộ.',
+          HttpStatus.CONFLICT,
+        );
+      }
+      const charges = await this.fees.chargesForUpdate(id, tx);
+      const existing = new Map(
+        charges.map((charge) => [charge.apartmentId, charge]),
+      );
+      const amounts = new Map(
+        input.amounts.map((item) => [item.apartmentId, item.amount]),
+      );
+      const apartments = new Map(
+        (await this.fees.apartmentsByIds([...amounts.keys()], tx)).map(
+          (apartment) => [apartment.id, apartment],
+        ),
+      );
+
+      const errors: FieldErrors = {};
+      for (const [apartmentId, amount] of amounts) {
+        const current = existing.get(apartmentId);
+        if (!apartments.has(apartmentId))
+          errors[apartmentId] = 'Căn hộ không tồn tại.';
+        else if (current && current.paid > 0 && amount !== current.due) {
+          errors[apartmentId] =
+            `Căn đã nộp ${current.paid.toLocaleString('vi-VN')} đ, không sửa được.`;
+        }
+      }
+      for (const charge of charges) {
+        // Dòng đã có giao dịch (kể cả đã huỷ) không xoá được: giữ dấu vết thu tiền.
+        if (!amounts.has(charge.apartmentId) && charge.paymentCount > 0) {
+          errors[charge.apartmentId] =
+            charge.paid > 0
+              ? 'Căn đã nộp tiền, không bỏ được.'
+              : 'Căn đã có giao dịch, không bỏ được.';
+        }
+      }
+      if (Object.keys(errors).length) throw validationFailed(errors);
+      if (!amounts.size) {
+        throw new AppException(
+          ErrorCode.VALIDATION_FAILED,
+          'Nhập số tiền cho ít nhất một căn hộ.',
+          HttpStatus.BAD_REQUEST,
+        );
+      }
+
+      await this.fees.deleteChargesByIds(
+        charges
+          .filter((charge) => !amounts.has(charge.apartmentId))
+          .map((charge) => charge.id),
+        tx,
+      );
+      const added: {
+        apartment: NonNullable<ReturnType<typeof apartments.get>>;
+        due: number;
+      }[] = [];
+      for (const [apartmentId, due] of amounts) {
+        const apartment = apartments.get(apartmentId)!;
+        const current = existing.get(apartmentId);
+        if (!current) added.push({ apartment, due });
+        // Căn đã nộp giữ nguyên dòng (số tiền không đổi); căn khác cập nhật số tiền và thông tin căn hiện tại.
+        else if (current.paid === 0 && current.due !== due) {
+          await this.fees.setChargeDue(
+            current.id,
+            {
+              due,
+              apartmentCode: apartment.code,
+              householdCode: apartment.households[0]?.code ?? null,
+              ownerName: apartment.ownerName,
+              area: apartment.area,
+            },
+            tx,
+          );
+        }
+      }
+      await this.fees.createUtilityCharges(id, added, tx);
+      return this.findOne(id, tx);
     });
   }
 
@@ -332,6 +433,7 @@ export class FeesService {
     parkingRates: ParkingRates | null,
     tx: Tx,
   ) {
+    if (isUtility(type)) return;
     if (type === 'parking') {
       const apartments = await this.fees.apartmentsForParking(period, [], tx);
       if (!apartments.length) {

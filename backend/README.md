@@ -147,6 +147,7 @@ Mỗi feature module có cùng khuôn:
 | PATCH | `/fees/:id` | `fees.manage` |
 | DELETE | `/fees/:id` | `fees.manage` — 409 nếu đã có giao dịch |
 | POST | `/fees/:id/charges/sync` | `fees.manage` — bổ sung căn hộ mới |
+| PUT | `/fees/:id/charges` | `fees.manage` — thu hộ: lưu số tiền từng căn |
 | POST | `/fees/:id/payments` | `fees.manage` — ghi nhận một lần nộp |
 | POST | `/fees/:id/payments/:paymentId/void` | `fees.manage` — huỷ giao dịch kèm lý do |
 | GET | `/reports/fees?period=&type=` | `reports.view` — tổng hợp theo khoản thu |
@@ -162,6 +163,7 @@ Mỗi feature module có cùng khuôn:
 - Thu tiền: phí bắt buộc không được vượt số còn phải thu (khoá dòng phải thu khi kiểm tra); đóng góp nộp bao nhiêu cũng được. Huỷ giao dịch phải có lý do, giao dịch giữ lại và không còn tính vào số đã thu.
 - Quá hạn: phí bắt buộc chưa nộp đủ sau hạn nộp (theo ngày giờ Việt Nam). Đóng góp không bao giờ quá hạn.
 - **Phí gửi xe:** không nhập đơn giá trong đợt; đơn giá lấy từ `/settings/parking-rates` (mặc định 70.000 đ/xe máy, 1.200.000 đ/ô tô) và được chụp vào đợt. Chỉ căn có phương tiện gửi trong kỳ mới có dòng phải thu, tính **tròn tháng** (xe bắt đầu gửi trước cuối tháng và chưa ngừng trước đầu tháng); số phải thu = số xe máy × đơn giá + số ô tô × đơn giá. Không có xe nào trong kỳ thì không lập được đợt (409 `FEE_NO_VEHICLES`). Đổi kỳ (khi chưa có giao dịch) thì lập lại danh sách theo xe của kỳ mới; "Bổ sung căn hộ mới" thêm căn mới đăng ký xe trong kỳ.
+- **Thu hộ điện / nước / internet:** đợt không có đơn giá và lập ra chưa có dòng phải thu; số tiền từng căn lưu bằng `PUT /fees/:id/charges` (thay cho danh sách cũ, căn không có trong danh sách = không phát sinh). Căn đã nộp tiền không được đổi số tiền hay bị bỏ khỏi đợt; dòng đã có giao dịch (kể cả đã huỷ) không xoá được. Lỗi trả về theo id căn hộ. Mỗi loại thu hộ một đợt mỗi kỳ; đổi kỳ giữ số tiền đã nhập.
 - **Phương tiện:** biển số Việt Nam (vd 29A-123.45), so trùng sau khi bỏ dấu chấm / gạch / khoảng trắng; một biển số chỉ được một đăng ký đang gửi (khoá advisory theo biển số). Ngừng gửi thì nhập ngày ngừng thay vì xoá. Mọi thay đổi ghi vào lịch sử hồ sơ dân cư.
 - Màn thu phí và thống kê dùng chung một hàm tính sổ thu (`src/modules/fees/fee-ledger.ts`) nên số liệu luôn khớp nhau.
 - Căn hộ đã có khoản phải thu hoặc phương tiện thì không xoá được (409 `APARTMENT_IN_USE`).

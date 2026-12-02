@@ -9,7 +9,7 @@ import { TableCard } from "@/components/untitledui/application/table/table";
 import { BadgeWithDot } from "@/components/untitledui/base/badges/badges";
 import { Button } from "@/components/untitledui/base/buttons/button";
 import { Input } from "@/components/untitledui/base/input/input";
-import { type Fee, describeVehicles, formatDate, formatMoney, formatPeriod, getRowStatus } from "../models/billing.model";
+import { type Fee, describeVehicles, formatDate, formatMoney, formatPeriod, getRowStatus, isUtility } from "../models/billing.model";
 import { useFeeLedgerViewModel } from "../viewmodels/use-fee-ledger-view-model";
 import { BillingSelect } from "./billing-select";
 import { BillingTable } from "./billing-table";
@@ -85,7 +85,15 @@ export const CollectionsView = () => {
                             columns={fee?.type === "parking" ? parkingColumns : columns}
                             loading={vm.loading}
                             empty={
-                                fee ? (
+                                fee && !fee.rows.length ? (
+                                    <TableEmptyState
+                                        icon={CoinsHand}
+                                        title={isUtility(fee.type) ? "Chưa nhập số tiền thu hộ" : "Đợt thu chưa có căn hộ"}
+                                        description={
+                                            isUtility(fee.type) ? 'Vào Khoản thu → "Nhập số tiền từng căn" để nhập theo thông báo của nhà cung cấp.' : undefined
+                                        }
+                                    />
+                                ) : fee ? (
                                     <TableEmptyState
                                         icon={SearchLg}
                                         title="Không tìm thấy căn hộ phù hợp"

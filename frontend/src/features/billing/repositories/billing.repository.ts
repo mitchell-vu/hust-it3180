@@ -1,5 +1,5 @@
 import type { DebtRow, FeeReport, ReportApartment, ReportFilter, Statement } from "../models/billing-report.model";
-import type { Fee, FeeDraft, FeeSummary, ParkingRates, Payment, PaymentDraft } from "../models/billing.model";
+import type { Fee, FeeDraft, FeeSummary, ParkingRates, Payment, PaymentDraft, UtilityApartment } from "../models/billing.model";
 
 /**
  * Thu phí và thống kê (backend NestJS):
@@ -10,6 +10,8 @@ import type { Fee, FeeDraft, FeeSummary, ParkingRates, Payment, PaymentDraft } f
  *  - POST   /fees/:id/charges/sync                 → syncCharges
  *  - POST   /fees/:id/payments                     → collect
  *  - POST   /fees/:id/payments/:paymentId/void     → voidPayment
+ *  - PUT    /fees/:id/charges                      → setUtilityAmounts (thu hộ)
+ *  - GET    /apartments                            → utilityApartments (danh sách căn để nhập số tiền thu hộ)
  *  - GET    /settings/parking-rates, PUT ...       → getParkingRates / saveParkingRates
  *  - GET    /reports/fees | /reports/debts | /reports/apartments | /reports/apartments/:id
  */
@@ -25,6 +27,10 @@ export interface BillingRepository {
     collect(feeId: string, apartmentId: string, draft: PaymentDraft): Promise<Payment>;
     /** @throws ValidationError */
     voidPayment(feeId: string, paymentId: string, reason: string): Promise<Payment>;
+
+    /** Thu hộ: lưu số tiền từng căn (theo id căn hộ; ô trống = không phát sinh). Lỗi theo id căn hộ. @throws ValidationError */
+    setUtilityAmounts(id: string, amounts: Record<string, string>): Promise<Fee>;
+    utilityApartments(): Promise<UtilityApartment[]>;
 
     getParkingRates(): Promise<ParkingRates>;
     /** Áp dụng cho các đợt phí gửi xe lập sau khi lưu; đợt cũ giữ đơn giá lúc lập. @throws ValidationError */
