@@ -1,5 +1,6 @@
-import { AlertCircle, BarChartSquare02, Clock, CoinsHand, Download01, HeartHand, ReceiptCheck } from "@untitledui/icons";
+import { AlertCircle, BarChartSquare02, Calendar, Clock, CoinsHand, Download01, HeartHand, ReceiptCheck } from "@untitledui/icons";
 import { MetricGrid } from "@/components/ui/metric-grid";
+import { AppModal } from "@/components/ui/modals/app-modal";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { StatusView } from "@/components/ui/status-view";
 import { PaginatedTableCardRoot } from "@/components/ui/table/paginated-table-card-root";
@@ -11,14 +12,16 @@ import { Button } from "@/components/untitledui/base/buttons/button";
 import { ProgressBarBase } from "@/components/untitledui/base/progress-indicators/progress-indicators";
 import { Tooltip, TooltipTrigger } from "@/components/untitledui/base/tooltip/tooltip";
 import { formatPercent } from "../models/billing-report.model";
-import { FEE_TYPES, formatDate, formatMoney, formatPeriod, getRowStatus } from "../models/billing.model";
+import { FEE_TYPES, formatDate, formatMoney, formatPeriod, formatReceiptNo, getRowStatus } from "../models/billing.model";
 import { REPORT_TABS, type ReportTab, useReportsViewModel } from "../viewmodels/use-reports-view-model";
 import { BillingSelect } from "./billing-select";
 import { BillingTable } from "./billing-table";
+import { ReceiptModal } from "./receipt-modal";
 
 const feeColumns = ["Khoản thu", "Loại", "Kỳ thu", "Hạn nộp", "Phải thu", "Đã thu", "Còn lại", "Tỉ lệ căn hoàn thành", "Quá hạn"];
 const debtColumns = ["Căn hộ", "Hộ khẩu", "Khoản thu", "Kỳ thu", "Hạn nộp", "Còn nợ", "Trạng thái"];
-const statementColumns = ["Khoản thu", "Loại", "Kỳ thu", "Hạn nộp", "Phải thu", "Đã thu", "Còn lại", "Trạng thái"];
+const statementColumns = ["Kỳ thu", "Khoản thu", "Loại", "Hạn nộp", "Phải thu", "Đã thu", "Còn lại", "Trạng thái", "Lần nộp", ""];
+const paymentDate = new Intl.DateTimeFormat("vi-VN", { dateStyle: "short", timeStyle: "short", timeZone: "Asia/Ho_Chi_Minh" });
 
 /** Thanh tỉ lệ chỉ hiện phần trăm; số căn cụ thể nằm trong tooltip. */
 const CompletionRate = ({ completed, count, contribution }: { completed: number; count: number; contribution: boolean }) => (
@@ -56,17 +59,41 @@ export const ReportsView = () => {
                 />
             ) : (
                 <>
-                    <div className="grid gap-3 md:grid-cols-3">
-                        <BillingSelect label="Kỳ thu" items={vm.periodItems} value={vm.period} onChange={vm.setPeriod} />
-                        <BillingSelect label="Loại khoản thu" items={vm.typeItems} value={vm.type} onChange={vm.setType} />
-                    </div>
+                    {vm.tab === "apartment" ? (
+                        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+                            <BillingSelect
+                                label="Căn hộ"
+                                items={vm.apartments}
+                                value={vm.apartment?.id ?? ""}
+                                disabled={!vm.apartments.length}
+                                onChange={vm.setApartmentId}
+                            />
+                            <BillingSelect label="Từ kỳ" items={vm.fromItems} value={vm.fromPeriod} onChange={vm.setFromPeriod} />
+                            <BillingSelect label="Đến kỳ" items={vm.toItems} value={vm.toPeriod} onChange={vm.setToPeriod} error={vm.rangeError} />
+                            <BillingSelect label="Loại khoản thu" items={vm.typeItems} value={vm.type} onChange={vm.setType} />
+                        </div>
+                    ) : (
+                        <div className="grid gap-3 md:grid-cols-3">
+                            <BillingSelect label="Kỳ thu" items={vm.periodItems} value={vm.period} onChange={vm.setPeriod} />
+                            <BillingSelect label="Loại khoản thu" items={vm.typeItems} value={vm.type} onChange={vm.setType} />
+                        </div>
+                    )}
                     <MetricGrid
-                        metrics={[
-                            { label: "Phí bắt buộc phải thu", value: formatMoney(totals.due), icon: ReceiptCheck },
-                            { label: "Đã thu (gồm đóng góp)", value: formatMoney(totals.paid), icon: CoinsHand },
-                            { label: "Còn phải thu", value: formatMoney(totals.remaining), icon: Clock },
-                            { label: "Lượt căn quá hạn", value: totals.overdue, icon: AlertCircle },
-                        ]}
+                        metrics={
+                            vm.tab === "apartment"
+                                ? [
+                                      { label: "Phí bắt buộc phải thu", value: formatMoney(statementTotals.due), icon: ReceiptCheck },
+                                      { label: "Đã nộp (gồm đóng góp)", value: formatMoney(statementTotals.paid), icon: CoinsHand },
+                                      { label: "Còn nợ", value: formatMoney(statementTotals.remaining), icon: Clock },
+                                      { label: "Số kỳ thu", value: vm.statementPeriods, icon: Calendar },
+                                  ]
+                                : [
+                                      { label: "Phí bắt buộc phải thu", value: formatMoney(totals.due), icon: ReceiptCheck },
+                                      { label: "Đã thu (gồm đóng góp)", value: formatMoney(totals.paid), icon: CoinsHand },
+                                      { label: "Còn phải thu", value: formatMoney(totals.remaining), icon: Clock },
+                                      { label: "Lượt căn quá hạn", value: totals.overdue, icon: AlertCircle },
+                                  ]
+                        }
                     />
                     <Tabs selectedKey={vm.tab} onSelectionChange={(key) => vm.setTab(key as ReportTab)}>
                         <TabList type="underline" size="sm" items={REPORT_TABS} className="overflow-x-auto" />
@@ -147,17 +174,6 @@ export const ReportsView = () => {
 
                     {vm.tab === "apartment" && (
                         <>
-                            <div className="grid gap-3 md:grid-cols-3">
-                                <div className="md:col-span-2">
-                                    <BillingSelect
-                                        label="Căn hộ"
-                                        items={vm.apartments}
-                                        value={vm.apartment?.id ?? ""}
-                                        disabled={!vm.apartments.length}
-                                        onChange={vm.setApartmentId}
-                                    />
-                                </div>
-                            </div>
                             <PaginatedTableCardRoot aria-busy={vm.loading} pagination={vm.statementPage.pagination}>
                                 <TableCard.Header
                                     title={vm.apartment ? `Bảng kê căn ${vm.apartment.label}` : "Bảng kê theo căn hộ"}
@@ -172,12 +188,14 @@ export const ReportsView = () => {
                                     rows={vm.statementPage.items.map((row) => {
                                         const status = getRowStatus(row.fee, row);
                                         const isContribution = row.fee.type === "contribution";
+                                        const paidCount = row.payments.filter((payment) => !payment.voided).length;
                                         return {
                                             id: row.fee.id,
+                                            onAction: () => vm.openPayments(row),
                                             cells: [
+                                                formatPeriod(row.fee.period),
                                                 row.fee.name,
                                                 FEE_TYPES[row.fee.type],
-                                                formatPeriod(row.fee.period),
                                                 formatDate(row.fee.dueDate),
                                                 isContribution ? "—" : formatMoney(row.due),
                                                 formatMoney(row.paid),
@@ -185,6 +203,10 @@ export const ReportsView = () => {
                                                 <BadgeWithDot type="modern" size="sm" color={status.color}>
                                                     {status.label}
                                                 </BadgeWithDot>,
+                                                paidCount || "—",
+                                                <Button size="sm" color="secondary" onPress={() => vm.openPayments(row)}>
+                                                    Chi tiết
+                                                </Button>,
                                             ],
                                         };
                                     })}
@@ -194,6 +216,49 @@ export const ReportsView = () => {
                     )}
                 </>
             )}
+            {vm.paymentsOf && (
+                <AppModal
+                    isOpen
+                    onClose={vm.closePayments}
+                    icon={CoinsHand}
+                    size="md"
+                    scrollBody
+                    title="Các lần nộp"
+                    description={`${vm.paymentsOf.fee.name} · kỳ ${formatPeriod(vm.paymentsOf.fee.period)} · căn ${vm.paymentsOf.apartmentCode}`}
+                    footer={
+                        <Button color="secondary" onPress={vm.closePayments}>
+                            Đóng
+                        </Button>
+                    }
+                >
+                    {vm.paymentsOf.payments.length ? (
+                        <ul className="space-y-3 text-sm">
+                            {vm.paymentsOf.payments.map((payment) => (
+                                <li key={payment.id} className="flex items-start justify-between gap-3">
+                                    <div className="flex min-w-0 flex-col">
+                                        <span className={payment.voided ? "text-tertiary line-through" : "font-medium text-primary"}>
+                                            {formatMoney(payment.amount)} · {payment.payer}
+                                        </span>
+                                        <span className="text-tertiary">
+                                            {formatReceiptNo(payment.receiptNo)} · <time dateTime={payment.at}>{paymentDate.format(new Date(payment.at))}</time>
+                                            {payment.note && ` · ${payment.note}`}
+                                        </span>
+                                        {payment.voided && <span className="text-error-primary">Đã huỷ: {payment.voided.reason}</span>}
+                                    </div>
+                                    {vm.canViewReceipt && (
+                                        <Button size="sm" color="link-gray" onPress={() => vm.openReceipt(vm.paymentsOf!.fee.id, payment)}>
+                                            Biên lai
+                                        </Button>
+                                    )}
+                                </li>
+                            ))}
+                        </ul>
+                    ) : (
+                        <p className="text-sm text-tertiary">Chưa có lần nộp nào.</p>
+                    )}
+                </AppModal>
+            )}
+            <ReceiptModal target={vm.receipt} onClose={vm.closeReceipt} />
         </PageContainer>
     );
 };

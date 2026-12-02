@@ -191,6 +191,8 @@ export type ChargeResponse = z.infer<typeof chargeResponseSchema>;
 
 export const paymentResponseSchema = z.object({
   id: z.uuid(),
+  /** Số biên lai, tăng dần theo thứ tự ghi nhận. */
+  receiptNo: z.number().int(),
   chargeId: z.uuid(),
   apartmentId: z.uuid(),
   amount: z.number().int(),
@@ -201,6 +203,18 @@ export const paymentResponseSchema = z.object({
   voidReason: z.string().nullable(),
 });
 export type PaymentResponse = z.infer<typeof paymentResponseSchema>;
+
+/** Biên lai của một lần nộp: thông tin căn hộ, khoản thu và người thu tại thời điểm ghi nhận. */
+export const receiptResponseSchema = paymentResponseSchema.extend({
+  amountInWords: z.string(),
+  fee: feeBaseSchema,
+  apartmentCode: z.string(),
+  householdCode: z.string().nullable(),
+  ownerName: z.string().nullable(),
+  collectedByName: z.string().nullable(),
+  voidedByName: z.string().nullable(),
+});
+export type ReceiptResponse = z.infer<typeof receiptResponseSchema>;
 
 export const feeDetailResponseSchema = feeSummaryResponseSchema.extend({
   charges: z.array(chargeResponseSchema),

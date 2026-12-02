@@ -18,6 +18,13 @@ export interface ReportFilter {
     type?: FeeType;
 }
 
+/** Bộ lọc bảng kê một căn hộ: khoảng kỳ (gồm hai đầu), bỏ trống = không giới hạn. */
+export interface StatementFilter {
+    type?: FeeType;
+    fromPeriod?: string;
+    toPeriod?: string;
+}
+
 export interface ReportTotals {
     /** Chỉ tính phí bắt buộc. */
     due: number;

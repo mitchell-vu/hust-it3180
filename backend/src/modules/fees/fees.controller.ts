@@ -34,6 +34,7 @@ import {
   type ListFeesQuery,
   listFeesQuerySchema,
   paymentResponseSchema,
+  receiptResponseSchema,
   syncChargesResponseSchema,
   type UpdateFee,
   updateFeeSchema,
@@ -140,6 +141,19 @@ export class FeesController {
     @Body({ schema: collectPaymentSchema }) body: CollectPayment,
   ) {
     return this.fees.collect(id, body, actor.id);
+  }
+
+  @Get(':id/payments/:paymentId/receipt')
+  @ApiOperation({
+    summary:
+      'Biên lai của một lần nộp: số biên lai, số tiền bằng chữ, căn hộ, khoản thu, người thu',
+  })
+  @ApiOkResponse({ standardSchema: receiptResponseSchema })
+  receipt(
+    @Param('id', { schema: uuidParamSchema }) id: string,
+    @Param('paymentId', { schema: uuidParamSchema }) paymentId: string,
+  ) {
+    return this.fees.receipt(id, paymentId);
   }
 
   @Post(':id/payments/:paymentId/void')

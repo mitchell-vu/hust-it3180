@@ -362,6 +362,29 @@ export class FeesRepository {
     return db.feePayment.create({ data, include: PAYMENT_INCLUDE });
   }
 
+  /** Giao dịch kèm dòng phải thu, đợt thu và tên người thu / người huỷ, để lập biên lai. */
+  async findReceipt(id: string) {
+    const payment = await this.prisma.feePayment.findUnique({
+      where: { id },
+      include: { charge: { include: { fee: true } } },
+    });
+    if (!payment) return null;
+    const userIds = [payment.collectedById, payment.voidedById].filter(
+      (userId): userId is string => !!userId,
+    );
+    const users = await this.prisma.user.findMany({
+      where: { id: { in: userIds } },
+      select: { id: true, name: true },
+    });
+    const nameOf = (userId: string | null) =>
+      users.find((user) => user.id === userId)?.name ?? null;
+    return {
+      payment,
+      collectedByName: nameOf(payment.collectedById),
+      voidedByName: nameOf(payment.voidedById),
+    };
+  }
+
   findPayment(id: string, db: Tx): Promise<PaymentRow | null> {
     return db.feePayment.findUnique({
       where: { id },

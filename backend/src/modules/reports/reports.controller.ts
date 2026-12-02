@@ -14,6 +14,8 @@ import {
   reportApartmentsSchema,
   type ReportFilter,
   reportFilterSchema,
+  type StatementFilter,
+  statementFilterSchema,
   statementSchema,
 } from './reports.schemas.js';
 import { ReportsService } from './reports.service.js';
@@ -52,12 +54,13 @@ export class ReportsController {
 
   @Get('apartments/:apartmentId')
   @ApiOperation({
-    summary: 'Bảng kê thu phí của một căn hộ (lọc theo kỳ, loại)',
+    summary:
+      'Bảng kê thu phí của một căn hộ (lọc theo kỳ hoặc khoảng kỳ, loại)',
   })
   @ApiOkResponse({ standardSchema: statementSchema })
   statement(
     @Param('apartmentId', { schema: uuidParamSchema }) apartmentId: string,
-    @Query({ schema: reportFilterSchema }) filter: ReportFilter,
+    @Query({ schema: statementFilterSchema }) filter: StatementFilter,
   ) {
     return this.reports.statement(apartmentId, filter);
   }

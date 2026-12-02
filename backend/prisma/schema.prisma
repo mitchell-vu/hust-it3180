@@ -322,6 +322,8 @@ model FeePayment {
   id            String    @id @default(uuid()) @db.Uuid
   /// Không xoá được dòng phải thu (và đợt thu) đã có giao dịch (Restrict).
   chargeId      String    @map("charge_id") @db.Uuid
+  /// Số biên lai, tăng dần theo thứ tự ghi nhận; giao dịch đã huỷ vẫn giữ số.
+  receiptNo     Int       @unique @default(autoincrement()) @map("receipt_no")
   amount        Int
   payerName     String    @map("payer_name") @db.VarChar(80)
   note          String?   @db.VarChar(200)
