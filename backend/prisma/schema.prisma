@@ -257,6 +257,10 @@ enum FeeType {
   management
   contribution
   parking
+  /// Thu hộ: số tiền từng căn nhập theo thông báo của nhà cung cấp.
+  electricity
+  water
+  internet
 
   @@map("fee_type")
 }

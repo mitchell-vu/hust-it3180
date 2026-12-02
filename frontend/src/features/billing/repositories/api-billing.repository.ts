@@ -13,7 +13,9 @@ import {
     type ParkingRates,
     type Payment,
     type PaymentDraft,
+    type UtilityApartment,
     hasNoRate,
+    toUtilityAmounts,
 } from "../models/billing.model";
 import type { BillingRepository } from "./billing.repository";
 
@@ -150,6 +152,16 @@ export class ApiBillingRepository implements BillingRepository {
 
     async voidPayment(feeId: string, paymentId: string, reason: string): Promise<Payment> {
         return toPayment(await httpClient.post<PaymentDto>(`/fees/${feeId}/payments/${paymentId}/void`, { reason: reason.trim() }).catch(translateApiError()));
+    }
+
+    async setUtilityAmounts(id: string, amounts: Record<string, string>): Promise<Fee> {
+        const body = { amounts: toUtilityAmounts(amounts) };
+        return toFee(await httpClient.put<FeeDetailDto>(`/fees/${id}/charges`, body).catch(translateApiError()));
+    }
+
+    async utilityApartments(): Promise<UtilityApartment[]> {
+        const apartments = await fetchAllPages<{ id: string; code: string; ownerName: string | null }>("/apartments", { sortBy: "code" });
+        return apartments.map(({ id, code, ownerName }) => ({ id, code, owner: ownerName ?? "" }));
     }
 
     async getParkingRates(): Promise<ParkingRates> {

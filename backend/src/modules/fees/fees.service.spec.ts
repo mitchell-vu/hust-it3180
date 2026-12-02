@@ -75,6 +75,11 @@ describe('FeesService', () => {
     apartmentsForParking: vi.fn(),
     createParkingCharges: vi.fn(),
     deleteCharges: vi.fn(),
+    chargesForUpdate: vi.fn(),
+    apartmentsByIds: vi.fn(),
+    deleteChargesByIds: vi.fn(),
+    setChargeDue: vi.fn(),
+    createUtilityCharges: vi.fn(),
   };
   const service = new FeesService(repo as never);
 
@@ -291,5 +296,103 @@ describe('FeesService', () => {
       expect.any(Array),
       tx,
     );
+  });
+
+  describe('utility amounts', () => {
+    const A = '00000000-0000-4000-8000-0000000000a1';
+    const B = '00000000-0000-4000-8000-0000000000b2';
+    const apartment = (id: string) => ({
+      id,
+      code: id.slice(-2),
+      area: 50,
+      ownerName: null,
+      households: [],
+    });
+    const charge = (
+      apartmentId: string,
+      due: number,
+      paid: number,
+      paymentCount = paid ? 1 : 0,
+    ) => ({
+      id: `charge-${apartmentId}`,
+      apartmentId,
+      due,
+      paid,
+      paymentCount,
+    });
+
+    beforeEach(() => {
+      repo.findById.mockResolvedValue(fee({ type: 'electricity', rate: 0 }));
+      repo.apartmentsByIds.mockImplementation(async (ids: string[]) =>
+        ids.map(apartment),
+      );
+      vi.spyOn(service, 'findOne').mockResolvedValue({} as never);
+    });
+
+    it('refuses amounts on a fee that is not a utility', async () => {
+      repo.findById.mockResolvedValue(fee());
+      await expect(
+        service.setUtilityAmounts(FEE_ID, { amounts: [] }),
+      ).rejects.toMatchObject({ code: ErrorCode.FEE_NOT_UTILITY });
+    });
+
+    it('locks the amount of an apartment that already paid and refuses to drop it', async () => {
+      repo.chargesForUpdate.mockResolvedValue([
+        charge(A, 845000, 845000),
+        charge(B, 300000, 0),
+      ]);
+      await expect(
+        service.setUtilityAmounts(FEE_ID, {
+          amounts: [{ apartmentId: A, amount: 900000 }],
+        }),
+      ).rejects.toMatchObject({
+        errors: { [A]: expect.stringContaining('không sửa được') },
+      });
+      await expect(
+        service.setUtilityAmounts(FEE_ID, {
+          amounts: [{ apartmentId: B, amount: 300000 }],
+        }),
+      ).rejects.toMatchObject({
+        errors: { [A]: 'Căn đã nộp tiền, không bỏ được.' },
+      });
+    });
+
+    it('adds, updates and removes unpaid apartments', async () => {
+      repo.chargesForUpdate.mockResolvedValue([
+        charge(A, 845000, 845000),
+        charge(B, 300000, 0),
+      ]);
+      const C = '00000000-0000-4000-8000-0000000000c3';
+      await service.setUtilityAmounts(FEE_ID, {
+        amounts: [
+          { apartmentId: A, amount: 845000 },
+          { apartmentId: C, amount: 120000 },
+        ],
+      });
+      expect(repo.deleteChargesByIds).toHaveBeenCalledWith(['charge-' + B], tx);
+      expect(repo.createUtilityCharges).toHaveBeenCalledWith(
+        FEE_ID,
+        [{ apartment: apartment(C), due: 120000 }],
+        tx,
+      );
+      expect(repo.setChargeDue).not.toHaveBeenCalled();
+    });
+
+    it('creates a utility fee without charges', async () => {
+      const input = createFeeSchema.parse({
+        name: 'Tiền điện',
+        type: 'electricity',
+        period: '2026-11',
+        dueDate: '2026-12-10',
+      });
+      await service.create(input, actorId);
+      expect(repo.createFee).toHaveBeenCalledWith(
+        expect.objectContaining({ rate: 0 }),
+        actorId,
+        tx,
+      );
+      expect(repo.createCharges).not.toHaveBeenCalled();
+      expect(repo.apartmentsForCharges).not.toHaveBeenCalled();
+    });
   });
 });

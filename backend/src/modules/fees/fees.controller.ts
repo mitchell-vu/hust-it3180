@@ -8,6 +8,7 @@ import {
   Param,
   Patch,
   Post,
+  Put,
   Query,
 } from '@nestjs/common';
 import { CurrentUser } from '@nestjs/authentication';
@@ -36,6 +37,8 @@ import {
   syncChargesResponseSchema,
   type UpdateFee,
   updateFeeSchema,
+  type UtilityAmounts,
+  utilityAmountsSchema,
   type VoidPayment,
   voidPaymentSchema,
 } from './fees.schemas.js';
@@ -110,6 +113,19 @@ export class FeesController {
   @ApiOkResponse({ standardSchema: syncChargesResponseSchema })
   syncCharges(@Param('id', { schema: uuidParamSchema }) id: string) {
     return this.fees.syncCharges(id);
+  }
+
+  @Put(':id/charges')
+  @ApiOperation({
+    summary:
+      'Thu hộ điện / nước / internet: lưu số tiền từng căn (thay cho danh sách cũ). Căn đã nộp không sửa / bỏ được; lỗi theo id căn hộ',
+  })
+  @ApiOkResponse({ standardSchema: feeDetailResponseSchema })
+  setUtilityAmounts(
+    @Param('id', { schema: uuidParamSchema }) id: string,
+    @Body({ schema: utilityAmountsSchema }) body: UtilityAmounts,
+  ) {
+    return this.fees.setUtilityAmounts(id, body);
   }
 
   @Post(':id/payments')

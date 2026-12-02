@@ -50,6 +50,8 @@ export const useBillingViewModel = () => {
                 return billingRepository.save(draft, id);
             }, "Đã lưu khoản thu"),
         remove: (id: string) => commit(() => billingRepository.remove(id), "Đã xóa khoản thu"),
+        setUtilityAmounts: (id: string, amounts: Record<string, string>) =>
+            commit(() => billingRepository.setUtilityAmounts(id, amounts), "Đã lưu số tiền thu hộ"),
         syncCharges: (id: string) =>
             commit(
                 () => billingRepository.syncCharges(id),

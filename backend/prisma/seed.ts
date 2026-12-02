@@ -450,7 +450,15 @@ interface SeedPayment {
 
 const fees: {
   name: string;
-  type: 'service' | 'management' | 'contribution' | 'parking';
+  type:
+    | 'service'
+    | 'management'
+    | 'contribution'
+    | 'parking'
+    | 'electricity'
+    | 'water';
+  /** Thu hộ: số tiền từng căn theo mã căn (căn không có = không phát sinh). */
+  amounts?: Record<string, number>;
   period: string;
   rate: number;
   dueDate: string;
@@ -515,6 +523,48 @@ const fees: {
         note: 'Nộp trước phí ô tô một phần',
       },
     ],
+  },
+  {
+    name: 'Tiền điện tháng 11',
+    type: 'electricity',
+    period: '2026-11',
+    rate: 0,
+    dueDate: '2026-12-10',
+    description: 'Thu hộ EVN Hà Nội theo thông báo tiền điện tháng 11.',
+    amounts: {
+      '0601': 845000,
+      '0802': 612500,
+      '1203': 398000,
+      '0904': 720300,
+      '1102': 1104000,
+      '1401': 530000,
+      '1603': 467800,
+      '1802': 956000,
+    },
+    payments: [
+      {
+        apartmentCode: '0601',
+        amount: 845000,
+        at: '2026-12-01T02:00:00Z',
+        payer: 'Nguyễn Minh An',
+        note: 'Chuyển khoản',
+      },
+      {
+        apartmentCode: '1802',
+        amount: 956000,
+        at: '2026-12-01T09:00:00Z',
+        payer: 'Bùi Đức Long',
+      },
+    ],
+  },
+  {
+    name: 'Tiền nước tháng 11',
+    type: 'water',
+    period: '2026-11',
+    rate: 0,
+    dueDate: '2026-12-10',
+    description: 'Chờ thông báo của Công ty nước sạch, nhập số tiền khi có.',
+    payments: [],
   },
   {
     name: 'Phí quản lý tháng 11',
@@ -741,7 +791,7 @@ async function seedFees() {
       households: { select: { code: true }, orderBy: { code: 'asc' }, take: 1 },
     },
   });
-  for (const { payments, dueDate, description, ...fee } of fees) {
+  for (const { payments, dueDate, description, amounts, ...fee } of fees) {
     const parking = fee.type === 'parking';
     const created = await prisma.fee.create({
       data: {
@@ -762,6 +812,10 @@ async function seedFees() {
         ? parkingCount(apartment.code, fee.period)
         : undefined;
       if (count && !count.motorbike && !count.car) continue;
+      // Thu hộ: chỉ căn có số tiền trong thông báo (đợt chưa có thông báo thì chưa có dòng nào).
+      const utility = fee.type === 'electricity' || fee.type === 'water';
+      const utilityDue = amounts?.[apartment.code];
+      if (utility && utilityDue === undefined) continue;
       const charge = await prisma.feeCharge.create({
         data: {
           feeId: created.id,
@@ -770,12 +824,14 @@ async function seedFees() {
           householdCode: apartment.households[0]?.code ?? null,
           ownerName: apartment.ownerName,
           area: apartment.area,
-          due: count
-            ? count.motorbike * PARKING_RATES.motorbike +
-              count.car * PARKING_RATES.car
-            : fee.type === 'contribution'
-              ? 0
-              : Math.round(apartment.area.toNumber() * fee.rate),
+          due: utility
+            ? utilityDue!
+            : count
+              ? count.motorbike * PARKING_RATES.motorbike +
+                count.car * PARKING_RATES.car
+              : fee.type === 'contribution'
+                ? 0
+                : Math.round(apartment.area.toNumber() * fee.rate),
           ...(count && {
             motorbikeCount: count.motorbike,
             carCount: count.car,

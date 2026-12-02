@@ -195,6 +195,81 @@ export class FeesRepository {
     return count;
   }
 
+  /** Dòng phải thu của đợt kèm số đã nộp (chưa huỷ) và số giao dịch; khoá các dòng để không đổi khi đang thu tiền. */
+  async chargesForUpdate(feeId: string, db: Tx) {
+    await db.$executeRaw`SELECT 1 FROM fee_charges WHERE fee_id = ${feeId}::uuid FOR UPDATE`;
+    const charges = await db.feeCharge.findMany({
+      where: { feeId },
+      include: { payments: { select: { amount: true, voidedAt: true } } },
+    });
+    return charges.map(({ payments, ...charge }) => ({
+      ...charge,
+      paid: payments
+        .filter((payment) => !payment.voidedAt)
+        .reduce((sum, payment) => sum + payment.amount, 0),
+      paymentCount: payments.length,
+    }));
+  }
+
+  /** Căn hộ hiện có (để chụp mã căn, hộ khẩu, chủ sở hữu, diện tích vào dòng phải thu). */
+  apartmentsByIds(ids: string[], db: Tx) {
+    return db.apartment.findMany({
+      where: { id: { in: ids } },
+      select: {
+        id: true,
+        code: true,
+        area: true,
+        ownerName: true,
+        households: {
+          select: { code: true },
+          orderBy: { code: 'asc' },
+          take: 1,
+        },
+      },
+    });
+  }
+
+  async deleteChargesByIds(ids: string[], db: Tx): Promise<void> {
+    if (ids.length)
+      await db.feeCharge.deleteMany({ where: { id: { in: ids } } });
+  }
+
+  async setChargeDue(
+    id: string,
+    data: {
+      due: number;
+      apartmentCode: string;
+      householdCode: string | null;
+      ownerName: string | null;
+      area: Prisma.Decimal;
+    },
+    db: Tx,
+  ): Promise<void> {
+    await db.feeCharge.update({ where: { id }, data });
+  }
+
+  async createUtilityCharges(
+    feeId: string,
+    rows: {
+      apartment: Awaited<ReturnType<FeesRepository['apartmentsByIds']>>[number];
+      due: number;
+    }[],
+    db: Tx,
+  ): Promise<void> {
+    if (!rows.length) return;
+    await db.feeCharge.createMany({
+      data: rows.map(({ apartment, due }) => ({
+        feeId,
+        apartmentId: apartment.id,
+        apartmentCode: apartment.code,
+        householdCode: apartment.households[0]?.code ?? null,
+        ownerName: apartment.ownerName,
+        area: apartment.area,
+        due,
+      })),
+    });
+  }
+
   /** Xoá mọi dòng phải thu của đợt (chỉ dùng khi đợt chưa có giao dịch, để lập lại). */
   async deleteCharges(feeId: string, db: Tx): Promise<void> {
     await db.feeCharge.deleteMany({ where: { feeId } });

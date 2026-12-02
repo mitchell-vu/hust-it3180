@@ -1,6 +1,10 @@
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { getErrorMessage } from "@/core/errors";
 import { usePagination } from "@/core/use-pagination";
-import { EMPTY_FEE, FEE_TYPES, type FeeDraft, type FeeSummary, formatPeriod, todayIso } from "../models/billing.model";
+import { billingRepository } from "../billing.container";
+import { billingKeys } from "../billing.queries";
+import { EMPTY_FEE, FEE_TYPES, type FeeDraft, type FeeSummary, type UtilityImport, formatPeriod, parseUtilityCsv, todayIso } from "../models/billing.model";
 import { useBillingViewModel } from "./use-billing-view-model";
 
 const toDraft = (fee?: FeeSummary): FeeDraft =>
@@ -11,7 +15,10 @@ const toDraft = (fee?: FeeSummary): FeeDraft =>
 export const useFeesViewModel = () => {
     const billing = useBillingViewModel();
     const [search, setSearch] = useState("");
-    const [modal, setModal] = useState<{ type: "edit" | "remove"; fee?: FeeSummary }>();
+    const [modal, setModal] = useState<{ type: "edit" | "remove" | "amounts"; fee?: FeeSummary }>();
+    // Nhập số tiền thu hộ (UC-V08 / UC-V09): bảng = số tiền đã lưu của đợt, đè lên bởi những gì vừa nhập / import.
+    const [amountEdits, setAmountEdits] = useState<Record<string, string>>({});
+    const [importResult, setImportResult] = useState<UtilityImport>();
     const [isOpen, setOpen] = useState(false);
     const [draft, setDraft] = useState(EMPTY_FEE);
     const query = search.trim().toLocaleLowerCase("vi");
@@ -19,6 +26,30 @@ export const useFeesViewModel = () => {
         [fee.name, FEE_TYPES[fee.type], formatPeriod(fee.period)].some((value) => value.toLocaleLowerCase("vi").includes(query)),
     );
     const page = usePagination(matches);
+    const amountsFeeId = modal?.type === "amounts" && isOpen ? modal.fee?.id : undefined;
+    // Danh sách căn lấy từ /apartments (kế toán không có quyền xem hộ khẩu / nhân khẩu).
+    const apartmentsQuery = useQuery({
+        queryKey: billingKeys.utilityApartments(),
+        queryFn: () => billingRepository.utilityApartments(),
+        enabled: !!amountsFeeId,
+    });
+    const feeDetail = useQuery({
+        queryKey: billingKeys.fee(amountsFeeId ?? ""),
+        queryFn: () => billingRepository.get(amountsFeeId!),
+        enabled: !!amountsFeeId,
+    });
+    const savedAmounts = Object.fromEntries((feeDetail.data?.rows ?? []).map((row) => [row.apartmentId, String(row.due)]));
+    const amounts = { ...savedAmounts, ...amountEdits };
+    const amountsReady = !!apartmentsQuery.data && !!feeDetail.data;
+    const amountsError = apartmentsQuery.error ?? feeDetail.error;
+
+    const openAmounts = (fee: FeeSummary) => {
+        setModal({ type: "amounts", fee });
+        setAmountEdits({});
+        setImportResult(undefined);
+        billing.clearErrors();
+        setOpen(true);
+    };
     const open = (type: "edit" | "remove", fee?: FeeSummary) => {
         setModal({ type, fee });
         setDraft(toDraft(fee));
@@ -44,6 +75,28 @@ export const useFeesViewModel = () => {
         },
         saveDraft: async () => {
             if (isOpen && modal?.type === "edit" && (await billing.save(draft, modal.fee?.id))) setOpen(false);
+        },
+        apartments: apartmentsQuery.data,
+        amountsReady,
+        amountsError: amountsError ? getErrorMessage(amountsError) : undefined,
+        /** Căn đã nộp tiền (chưa huỷ): khoá ô nhập. */
+        paidApartments: new Set((feeDetail.data?.rows ?? []).filter((row) => row.paid > 0).map((row) => row.apartmentId)),
+        amounts,
+        importResult,
+        openAmounts,
+        changeAmount: (apartmentId: string, value: string) => {
+            setAmountEdits((current) => ({ ...current, [apartmentId]: value }));
+            billing.clearErrors();
+        },
+        importCsv: async (file: File) => {
+            if (!apartmentsQuery.data) return;
+            const result = parseUtilityCsv(await file.text(), apartmentsQuery.data);
+            setAmountEdits((current) => ({ ...current, ...result.amounts }));
+            setImportResult(result);
+            billing.clearErrors();
+        },
+        saveAmounts: async () => {
+            if (isOpen && modal?.type === "amounts" && modal.fee && (await billing.setUtilityAmounts(modal.fee.id, amounts))) setOpen(false);
         },
         confirmRemove: async () => {
             if (isOpen && modal?.type === "remove" && modal.fee && (await billing.remove(modal.fee.id))) setOpen(false);

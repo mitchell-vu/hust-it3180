@@ -48,8 +48,17 @@ export interface FeeRuleInput {
   dueDate: Date;
 }
 
-/** Loại khoản thu không nhập đơn giá trong đợt. */
-export const hasNoRate = (type: FeeType) => type === 'parking';
+/** Khoản thu hộ: số tiền từng căn nhập theo thông báo của nhà cung cấp, không tính trong hệ thống. */
+export const UTILITY_TYPES: readonly FeeType[] = [
+  'electricity',
+  'water',
+  'internet',
+];
+export const isUtility = (type: FeeType) => UTILITY_TYPES.includes(type);
+
+/** Loại khoản thu không nhập đơn giá trong đợt (gửi xe: đơn giá cấu hình; thu hộ: số tiền từng căn). */
+export const hasNoRate = (type: FeeType) =>
+  type === 'parking' || isUtility(type);
 
 /**
  * Quy tắc giữa các trường, dùng cho tạo mới (trong schema) và cập nhật (trong service, trên dữ liệu đã gộp):
@@ -219,3 +228,26 @@ export const DEFAULT_PARKING_RATES: ParkingRates = {
   motorbike: 70_000,
   car: 1_200_000,
 };
+
+/* ---------- Thu hộ: số tiền từng căn ---------- */
+
+export const utilityAmountsSchema = z
+  .object({
+    /** Danh sách căn có phát sinh; căn không có trong danh sách = không phát sinh. */
+    amounts: z.array(
+      z.object({
+        apartmentId: z.uuid({ error: 'Căn hộ không hợp lệ.' }),
+        amount: z
+          .number({ error: 'Nhập số tiền nguyên dương.' })
+          .int('Nhập số tiền nguyên dương.')
+          .positive('Nhập số tiền nguyên dương.')
+          .max(MONEY_MAX, 'Số tiền vượt giới hạn cho phép.'),
+      }),
+    ),
+  })
+  .refine(
+    ({ amounts }) =>
+      new Set(amounts.map((item) => item.apartmentId)).size === amounts.length,
+    'Mỗi căn hộ chỉ nhập một số tiền.',
+  );
+export type UtilityAmounts = z.infer<typeof utilityAmountsSchema>;

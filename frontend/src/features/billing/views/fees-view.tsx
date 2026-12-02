@@ -1,4 +1,5 @@
-import { Car01, DotsVertical, Pencil01, Plus, ReceiptCheck, RefreshCw01, SearchLg, Trash01 } from "@untitledui/icons";
+import { useRef } from "react";
+import { Car01, DotsVertical, Edit05, Pencil01, Plus, ReceiptCheck, RefreshCw01, SearchLg, Trash01, Upload01 } from "@untitledui/icons";
 import { AppModal } from "@/components/ui/modals/app-modal";
 import { ConfirmDialog } from "@/components/ui/modals/confirm-dialog";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
@@ -11,7 +12,7 @@ import { ButtonUtility } from "@/components/untitledui/base/buttons/button-utili
 import { Dropdown } from "@/components/untitledui/base/dropdown/dropdown";
 import { Input } from "@/components/untitledui/base/input/input";
 import { TextArea } from "@/components/untitledui/base/textarea/textarea";
-import { FEE_TYPES, type FeeSummary, type FeeType, formatDate, formatMoney, formatPeriod } from "../models/billing.model";
+import { FEE_TYPES, type FeeSummary, type FeeType, formatDate, formatMoney, formatPeriod, isUtility } from "../models/billing.model";
 import { useFeesViewModel } from "../viewmodels/use-fees-view-model";
 import { useParkingRatesViewModel } from "../viewmodels/use-parking-rates-view-model";
 import { BillingDateField, BillingPeriodField } from "./billing-fields";
@@ -21,17 +22,34 @@ import { BillingTable } from "./billing-table";
 const types = Object.entries(FEE_TYPES).map(([id, label]) => ({ id, label }));
 const columns = ["Tên khoản thu", "Loại khoản thu", "Kỳ thu", "Hạn nộp", "Đơn giá / mức gợi ý", "Số căn", ""];
 
-const FeeActions = ({ fee, edit, sync, remove }: { fee: FeeSummary; edit: () => void; sync: () => void; remove: () => void }) => (
+interface FeeActionsProps {
+    fee: FeeSummary;
+    edit: () => void;
+    sync: () => void;
+    amounts: () => void;
+    remove: () => void;
+}
+
+const FeeActions = ({ fee, edit, sync, amounts, remove }: FeeActionsProps) => (
     <Dropdown.Root>
         <ButtonUtility size="xs" color="tertiary" icon={DotsVertical} tooltip="Thao tác" aria-label={`Thao tác với ${fee.name}`} />
         <Dropdown.Popover className="w-min">
-            <Dropdown.Menu disabledKeys={fee.paymentCount ? ["remove"] : []} onAction={(key) => (key === "edit" ? edit() : key === "sync" ? sync() : remove())}>
+            <Dropdown.Menu
+                disabledKeys={fee.paymentCount ? ["remove"] : []}
+                onAction={(key) => (key === "edit" ? edit() : key === "sync" ? sync() : key === "amounts" ? amounts() : remove())}
+            >
                 <Dropdown.Item id="edit" icon={Pencil01}>
                     <span className="whitespace-nowrap">Sửa khoản thu</span>
                 </Dropdown.Item>
-                <Dropdown.Item id="sync" icon={RefreshCw01}>
-                    <span className="whitespace-nowrap">Bổ sung căn hộ mới</span>
-                </Dropdown.Item>
+                {isUtility(fee.type) ? (
+                    <Dropdown.Item id="amounts" icon={Edit05}>
+                        <span className="whitespace-nowrap">Nhập số tiền từng căn</span>
+                    </Dropdown.Item>
+                ) : (
+                    <Dropdown.Item id="sync" icon={RefreshCw01}>
+                        <span className="whitespace-nowrap">Bổ sung căn hộ mới</span>
+                    </Dropdown.Item>
+                )}
                 <Dropdown.Separator />
                 <Dropdown.Item id="remove" icon={Trash01}>
                     <span className="whitespace-nowrap">Xóa khoản thu</span>
@@ -46,6 +64,7 @@ const formatRate = (fee: FeeSummary) => {
         const rates = fee.parkingRates;
         return rates ? `${formatMoney(rates.motorbike)}/xe máy · ${formatMoney(rates.car)}/ô tô` : "—";
     }
+    if (isUtility(fee.type)) return "Theo thông báo nhà cung cấp";
     return formatMoney(fee.rate) + (fee.type === "contribution" ? "" : "/m²");
 };
 
@@ -132,6 +151,7 @@ export const FeesView = () => {
                                     fee={fee}
                                     edit={() => vm.open("edit", fee)}
                                     sync={() => vm.syncCharges(fee.id)}
+                                    amounts={() => vm.openAmounts(fee)}
                                     remove={() => vm.open("remove", fee)}
                                 />,
                             ],
@@ -154,9 +174,11 @@ export const FeesView = () => {
                             ? "Đợt đã phát sinh thanh toán. Bạn có thể cập nhật tên, hạn nộp và mô tả."
                             : draft.type === "parking"
                               ? "Số phải thu lập theo phương tiện từng căn đăng ký gửi trong kỳ."
-                              : draft.type === "contribution"
-                                ? "Đóng góp tự nguyện: mọi căn hộ, không bắt buộc, nộp theo số tiền thực tế."
-                                : "Số phải thu được lập cho mọi căn hộ theo diện tích."
+                              : isUtility(draft.type)
+                                ? "Lập đợt trước, sau đó nhập số tiền từng căn (tay hoặc từ file CSV) theo thông báo của nhà cung cấp."
+                                : draft.type === "contribution"
+                                  ? "Đóng góp tự nguyện: mọi căn hộ, không bắt buộc, nộp theo số tiền thực tế."
+                                  : "Số phải thu được lập cho mọi căn hộ theo diện tích."
                     }
                     footer={
                         <>
@@ -193,7 +215,7 @@ export const FeesView = () => {
                             {formatMoney(modal.fee?.parkingRates?.motorbike ?? parking.rates.motorbike)}
                             /xe máy, {formatMoney(modal.fee?.parkingRates?.car ?? parking.rates.car)}/ô tô. Chỉ căn có xe mới có khoản phải thu.
                         </p>
-                    ) : (
+                    ) : isUtility(draft.type) ? null : (
                         <Input
                             label={draft.type === "contribution" ? "Mức gợi ý (đ/hộ)" : "Đơn giá (đ/m²)"}
                             inputMode="numeric"
@@ -236,6 +258,7 @@ export const FeesView = () => {
                     confirmLabel="Xóa"
                 />
             )}
+            {modal?.type === "amounts" && modal.fee && <UtilityAmountsModal vm={vm} fee={modal.fee} />}
             <AppModal
                 isOpen={parking.isOpen}
                 onClose={parking.close}
@@ -278,5 +301,102 @@ export const FeesView = () => {
                 />
             </AppModal>
         </PageContainer>
+    );
+};
+
+/** UC-V08 / UC-V09: nhập số tiền thu hộ từng căn, tay hoặc từ file CSV của nhà cung cấp. */
+const UtilityAmountsModal = ({ vm, fee }: { vm: ReturnType<typeof useFeesViewModel>; fee: FeeSummary }) => {
+    const fileRef = useRef<HTMLInputElement>(null);
+    const total = Object.values(vm.amounts).reduce((sum, value) => sum + (Number(value.replace(/[\s.,]/g, "")) || 0), 0);
+
+    return (
+        <AppModal
+            isOpen={vm.isOpen}
+            onClose={vm.close}
+            isBusy={vm.busy}
+            icon={Edit05}
+            size="md"
+            scrollBody
+            title="Nhập số tiền thu hộ"
+            description={`${fee.name} · kỳ ${formatPeriod(fee.period)}. Để trống căn không phát sinh. Căn đã nộp tiền không sửa được.`}
+            onSubmit={vm.amountsReady ? vm.saveAmounts : undefined}
+            footer={
+                <>
+                    <Button color="secondary" onPress={vm.close} isDisabled={vm.busy}>
+                        Hủy
+                    </Button>
+                    <Button type="submit" isLoading={vm.busy} isDisabled={!vm.amountsReady}>
+                        Lưu · {formatMoney(total)}
+                    </Button>
+                </>
+            }
+        >
+            <div className="flex flex-col gap-2 rounded-lg bg-secondary p-3 text-sm text-secondary">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span>
+                        Nhập từ file CSV: mỗi dòng <code className="font-semibold">mã căn, số tiền</code> ·{" "}
+                        <a href="/samples/thu-ho-mau.csv" download className="font-semibold text-brand-secondary hover:underline">
+                            Tải file mẫu
+                        </a>
+                    </span>
+                    <Button
+                        size="sm"
+                        color="secondary"
+                        iconLeading={Upload01}
+                        onPress={() => fileRef.current?.click()}
+                        isDisabled={!vm.amountsReady || vm.busy}
+                    >
+                        Chọn file CSV
+                    </Button>
+                    <input
+                        ref={fileRef}
+                        type="file"
+                        accept=".csv,text/csv,text/plain"
+                        className="hidden"
+                        onChange={(event) => {
+                            const file = event.target.files?.[0];
+                            if (file) void vm.importCsv(file);
+                            event.target.value = "";
+                        }}
+                    />
+                </div>
+                {vm.importResult && (
+                    <div className="flex flex-col gap-1">
+                        <span className="font-medium text-primary">
+                            Đã điền {vm.importResult.imported} căn từ file
+                            {vm.importResult.errors.length ? `, bỏ qua ${vm.importResult.errors.length} dòng lỗi:` : "."}
+                        </span>
+                        {vm.importResult.errors.length > 0 && (
+                            <ul className="max-h-28 list-disc overflow-y-auto pl-5 text-error-primary">
+                                {vm.importResult.errors.map((message) => (
+                                    <li key={message}>{message}</li>
+                                ))}
+                            </ul>
+                        )}
+                    </div>
+                )}
+            </div>
+            {vm.amountsError ? (
+                <p className="text-sm text-error-primary">Không tải được danh sách căn hộ: {vm.amountsError}</p>
+            ) : vm.amountsReady && vm.apartments ? (
+                <div className="flex flex-col gap-3">
+                    {vm.apartments.map((apartment) => (
+                        <Input
+                            key={apartment.id}
+                            label={`Căn ${apartment.code}${apartment.owner ? " · " + apartment.owner : ""}`}
+                            inputMode="numeric"
+                            placeholder="Không phát sinh"
+                            isDisabled={vm.busy || vm.paidApartments.has(apartment.id)}
+                            isInvalid={!!vm.errors[apartment.id]}
+                            hint={vm.errors[apartment.id] ?? (vm.paidApartments.has(apartment.id) ? "Đã nộp tiền, không sửa được." : undefined)}
+                            value={vm.amounts[apartment.id] ?? ""}
+                            onChange={(value) => vm.changeAmount(apartment.id, value)}
+                        />
+                    ))}
+                </div>
+            ) : (
+                <p className="text-sm text-tertiary">Đang tải danh sách căn hộ…</p>
+            )}
+        </AppModal>
     );
 };
