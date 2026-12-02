@@ -39,6 +39,7 @@ export const toChargeResponse = (row: LedgerRow): ChargeResponse => ({
 
 export const toPaymentResponse = (payment: PaymentRow): PaymentResponse => ({
   id: payment.id,
+  receiptNo: payment.receiptNo,
   chargeId: payment.chargeId,
   apartmentId: payment.charge.apartmentId,
   amount: payment.amount,

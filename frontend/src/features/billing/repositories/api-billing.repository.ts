@@ -1,7 +1,7 @@
 import { translateApiError } from "@/core/http/api-error";
 import { httpClient } from "@/core/http/http-client";
 import { type Paginated, fetchAllPages } from "@/core/http/paginate-all";
-import type { DebtRow, FeeReport, ReportApartment, ReportFilter, Statement } from "../models/billing-report.model";
+import type { DebtRow, FeeReport, ReportApartment, ReportFilter, Statement, StatementFilter } from "../models/billing-report.model";
 import {
     type Fee,
     type FeeBase,
@@ -15,6 +15,7 @@ import {
     type ParkingRates,
     type Payment,
     type PaymentDraft,
+    type Receipt,
     type UtilityApartment,
     hasNoRate,
     toUtilityAmounts,
@@ -56,6 +57,7 @@ interface ChargeDto {
 
 interface PaymentDto {
     id: string;
+    receiptNo: number;
     apartmentId: string;
     amount: number;
     payerName: string;
@@ -63,6 +65,16 @@ interface PaymentDto {
     paidAt: string;
     voidedAt: string | null;
     voidReason: string | null;
+}
+
+interface ReceiptDto extends PaymentDto {
+    amountInWords: string;
+    fee: FeeBaseDto;
+    apartmentCode: string;
+    householdCode: string | null;
+    ownerName: string | null;
+    collectedByName: string | null;
+    voidedByName: string | null;
 }
 
 interface FeeDetailDto extends FeeSummaryDto {
@@ -99,12 +111,24 @@ const toRow = ({ ownerName, householdCode, vehicles, ...row }: ChargeDto): FeeRo
 
 const toPayment = (dto: PaymentDto): Payment => ({
     id: dto.id,
+    receiptNo: dto.receiptNo,
     apartmentId: dto.apartmentId,
     amount: dto.amount,
     at: dto.paidAt,
     payer: dto.payerName,
     note: dto.note ?? "",
     ...(dto.voidedAt && { voided: { at: dto.voidedAt, reason: dto.voidReason ?? "" } }),
+});
+
+const toReceipt = (dto: ReceiptDto): Receipt => ({
+    ...toPayment(dto),
+    amountInWords: dto.amountInWords,
+    fee: toBase(dto.fee),
+    apartmentCode: dto.apartmentCode,
+    householdCode: dto.householdCode ?? "",
+    owner: dto.ownerName ?? "",
+    collectedBy: dto.collectedByName ?? "",
+    voidedBy: dto.voidedByName ?? "",
 });
 
 const toFee = (dto: FeeDetailDto): Fee => ({ ...toSummary(dto), rows: dto.charges.map(toRow), payments: dto.payments.map(toPayment) });
@@ -157,6 +181,10 @@ export class ApiBillingRepository implements BillingRepository {
         return toPayment(await httpClient.post<PaymentDto>(`/fees/${feeId}/payments/${paymentId}/void`, { reason: reason.trim() }).catch(translateApiError()));
     }
 
+    async receipt(feeId: string, paymentId: string): Promise<Receipt> {
+        return toReceipt(await httpClient.get<ReceiptDto>(`/fees/${feeId}/payments/${paymentId}/receipt`));
+    }
+
     async setUtilityAmounts(id: string, amounts: Record<string, string>): Promise<Fee> {
         const body = { amounts: toUtilityAmounts(amounts) };
         return toFee(await httpClient.put<FeeDetailDto>(`/fees/${id}/charges`, body).catch(translateApiError()));
@@ -199,10 +227,10 @@ export class ApiBillingRepository implements BillingRepository {
         }));
     }
 
-    async statement(apartmentId: string, filter: ReportFilter): Promise<Statement> {
+    async statement(apartmentId: string, { type, fromPeriod, toPeriod }: StatementFilter): Promise<Statement> {
         const dto = await httpClient.get<{ totals: Statement["totals"]; items: (ChargeDto & { fee: FeeBaseDto; payments: PaymentDto[] })[] }>(
             `/reports/apartments/${apartmentId}`,
-            reportQuery(filter),
+            { type, fromPeriod, toPeriod },
         );
         return {
             totals: dto.totals,

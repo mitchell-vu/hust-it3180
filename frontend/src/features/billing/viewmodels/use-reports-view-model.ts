@@ -3,10 +3,12 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { downloadCsv } from "@/core/csv";
 import { getErrorMessage } from "@/core/errors";
 import { usePagination } from "@/core/use-pagination";
+import { useAuthSession } from "@/features/auth";
 import { billingRepository } from "../billing.container";
 import { billingKeys } from "../billing.queries";
-import { type ReportFilter, debtsCsv, feeSummaryCsv, statementCsv } from "../models/billing-report.model";
-import { FEE_TYPES, type FeeType, formatPeriod, todayIso } from "../models/billing.model";
+import { type ReportFilter, type StatementFilter, type StatementRow, debtsCsv, feeSummaryCsv, statementCsv } from "../models/billing-report.model";
+import { FEE_TYPES, type FeeType, type Payment, formatPeriod, todayIso } from "../models/billing.model";
+import type { ReceiptTarget } from "./use-receipt-view-model";
 
 export type ReportTab = "fees" | "debts" | "apartment";
 
@@ -25,6 +27,12 @@ export const useReportsViewModel = () => {
     const [period, setPeriod] = useState("all");
     const [type, setType] = useState("all");
     const [apartmentId, setApartmentId] = useState("");
+    // Bảng kê theo căn: khoảng kỳ thay cho một kỳ (UC-21). "all" = không giới hạn đầu đó.
+    const [fromPeriod, setFromPeriod] = useState("all");
+    const [toPeriod, setToPeriod] = useState("all");
+    const [paymentsOf, setPaymentsOf] = useState<StatementRow>();
+    const [receipt, setReceipt] = useState<ReceiptTarget>();
+    const { can } = useAuthSession();
     const today = todayIso();
 
     const filter: ReportFilter = {
@@ -51,11 +59,17 @@ export const useReportsViewModel = () => {
     });
     const apartments = apartmentsQuery.data ?? [];
     const apartment = apartments.find((item) => item.id === apartmentId) ?? apartments[0];
+    const rangeError = fromPeriod !== "all" && toPeriod !== "all" && fromPeriod > toPeriod ? "Đến kỳ phải sau hoặc trùng Từ kỳ." : undefined;
+    const statementFilter: StatementFilter = {
+        type: filter.type,
+        fromPeriod: fromPeriod === "all" ? undefined : fromPeriod,
+        toPeriod: toPeriod === "all" ? undefined : toPeriod,
+    };
     const statementQuery = useQuery({
-        queryKey: billingKeys.statement(apartment?.id ?? "", filter),
-        queryFn: () => billingRepository.statement(apartment!.id, filter),
+        queryKey: billingKeys.statement(apartment?.id ?? "", statementFilter),
+        queryFn: () => billingRepository.statement(apartment!.id, statementFilter),
         placeholderData: keepPreviousData,
-        enabled: tab === "apartment" && !!apartment,
+        enabled: tab === "apartment" && !!apartment && !rangeError,
     });
 
     const summaries = feeReport.data?.items ?? [];
@@ -67,6 +81,9 @@ export const useReportsViewModel = () => {
     const current = tab === "fees" ? feeReport : tab === "debts" ? debts : apartmentsQuery.isPending ? apartmentsQuery : statementQuery;
     const failed = [feeReport, current].find((query) => query.isError && !query.data);
     const suffix = period === "all" ? "tat-ca-ky" : period;
+    const rangeSuffix =
+        fromPeriod === "all" && toPeriod === "all" ? "tat-ca-ky" : `${fromPeriod === "all" ? "dau" : fromPeriod}-den-${toPeriod === "all" ? "nay" : toPeriod}`;
+    const periods = feeReport.data?.periods ?? [];
 
     return {
         today,
@@ -80,7 +97,17 @@ export const useReportsViewModel = () => {
         setTab,
         period,
         setPeriod,
-        periodItems: [{ id: "all", label: "Tất cả kỳ thu" }, ...(feeReport.data?.periods ?? []).map((id) => ({ id, label: "Kỳ " + formatPeriod(id) }))],
+        periodItems: [{ id: "all", label: "Tất cả kỳ thu" }, ...periods.map((id) => ({ id, label: "Kỳ " + formatPeriod(id) }))],
+        fromPeriod,
+        setFromPeriod,
+        toPeriod,
+        setToPeriod,
+        // Kỳ cũ trước trong ô "Từ kỳ", kỳ mới trước trong ô "Đến kỳ".
+        fromItems: [{ id: "all", label: "Từ kỳ đầu tiên" }, ...[...periods].reverse().map((id) => ({ id, label: formatPeriod(id) }))],
+        toItems: [{ id: "all", label: "Đến kỳ mới nhất" }, ...periods.map((id) => ({ id, label: formatPeriod(id) }))],
+        rangeError,
+        /** Số kỳ thu khác nhau trong bảng kê đang xem. */
+        statementPeriods: new Set(statement.map((row) => row.fee.period)).size,
         type,
         setType,
         typeItems: [{ id: "all", label: "Tất cả loại" }, ...Object.entries(FEE_TYPES).map(([id, label]) => ({ id, label }))],
@@ -94,11 +121,19 @@ export const useReportsViewModel = () => {
         apartment,
         setApartmentId,
         statement,
+        paymentsOf,
+        openPayments: setPaymentsOf,
+        closePayments: () => setPaymentsOf(undefined),
+        /** Biên lai thuộc quyền thu phí; người chỉ xem báo cáo thì không mở được. */
+        canViewReceipt: can("fees.manage"),
+        receipt,
+        openReceipt: (feeId: string, payment: Payment) => setReceipt({ feeId, paymentId: payment.id }),
+        closeReceipt: () => setReceipt(undefined),
         statementTotals: statementQuery.data?.totals ?? { due: 0, paid: 0, remaining: 0 },
         exportCsv: () => {
             if (tab === "fees") downloadCsv(`thong-ke-khoan-thu-${suffix}`, feeSummaryCsv(summaries));
             else if (tab === "debts") downloadCsv(`cong-no-${suffix}`, debtsCsv(debtRows));
-            else if (apartment) downloadCsv(`bang-ke-can-${apartment.label.split(" ")[0]}-${suffix}`, statementCsv(statement));
+            else if (apartment) downloadCsv(`bang-ke-can-${apartment.label.split(" ")[0]}-${rangeSuffix}`, statementCsv(statement));
         },
     };
 };

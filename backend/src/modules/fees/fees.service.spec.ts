@@ -65,6 +65,7 @@ describe('FeesService', () => {
     paidForCharge: vi.fn(),
     createPayment: vi.fn(),
     findPayment: vi.fn(),
+    findReceipt: vi.fn(),
     voidPayment: vi.fn(),
     updateFee: vi.fn(),
     recalculateDues: vi.fn(),
@@ -214,6 +215,62 @@ describe('FeesService', () => {
     await expect(
       service.voidPayment(FEE_ID, 'p', 'Nhập nhầm', actorId),
     ).rejects.toMatchObject({ code: ErrorCode.PAYMENT_NOT_FOUND });
+  });
+
+  describe('receipt', () => {
+    const payment = (feeId = FEE_ID) => ({
+      id: 'p',
+      receiptNo: 42,
+      chargeId: 'c',
+      amount: 362500,
+      payerName: 'Nguyễn Minh An',
+      note: null,
+      paidAt: new Date('2026-11-20T03:00:00Z'),
+      collectedById: actorId,
+      voidedAt: null,
+      voidReason: null,
+      voidedById: null,
+      charge: {
+        feeId,
+        apartmentId: APARTMENT_ID,
+        apartmentCode: '1203',
+        householdCode: 'HK1203',
+        ownerName: 'Nguyễn Minh An',
+        fee: { ...fee(), parkingMotorbikeRate: null, parkingCarRate: null },
+      },
+    });
+
+    it('builds the receipt with the amount in words and the collector name', async () => {
+      repo.findReceipt.mockResolvedValue({
+        payment: payment(),
+        collectedByName: 'Kế toán',
+        voidedByName: null,
+      });
+      await expect(service.receipt(FEE_ID, 'p')).resolves.toMatchObject({
+        receiptNo: 42,
+        amount: 362500,
+        amountInWords: 'Ba trăm sáu mươi hai nghìn năm trăm đồng',
+        apartmentCode: '1203',
+        householdCode: 'HK1203',
+        collectedByName: 'Kế toán',
+        fee: { id: FEE_ID, period: '2026-11' },
+      });
+    });
+
+    it('refuses a payment of another fee or a missing payment', async () => {
+      repo.findReceipt.mockResolvedValue({
+        payment: payment('another-fee'),
+        collectedByName: null,
+        voidedByName: null,
+      });
+      await expect(service.receipt(FEE_ID, 'p')).rejects.toMatchObject({
+        code: ErrorCode.PAYMENT_NOT_FOUND,
+      });
+      repo.findReceipt.mockResolvedValue(null);
+      await expect(service.receipt(FEE_ID, 'p')).rejects.toMatchObject({
+        code: ErrorCode.PAYMENT_NOT_FOUND,
+      });
+    });
   });
 
   it('creates a parking fee without a rate, snapshotting the current parking rates', async () => {

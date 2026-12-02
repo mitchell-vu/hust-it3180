@@ -1,0 +1,22 @@
+/* Biên lai: bản sao dành cho máy in, gắn thẳng vào <body>. Khi in, chỉ bản sao này hiện ra. */
+.receipt-print {
+    display: none;
+}
+
+@media print {
+    body > *:not(.receipt-print) {
+        display: none !important;
+    }
+
+    .receipt-print {
+        display: block;
+        padding: 12mm;
+        color: #000;
+        background: #fff;
+    }
+
+    @page {
+        size: A5 landscape;
+        margin: 0;
+    }
+}

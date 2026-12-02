@@ -7,6 +7,7 @@ import { billingRepository } from "../billing.container";
 import { billingKeys } from "../billing.queries";
 import { type FeeBase, type FeeListQuery, type FeeRow, type Payment, type PaymentDraft, formatPeriod, validatePayment } from "../models/billing.model";
 import { useBillingViewModel } from "./use-billing-view-model";
+import type { ReceiptTarget } from "./use-receipt-view-model";
 
 const EMPTY_PAYMENT: PaymentDraft = { amount: "", payer: "", note: "" };
 
@@ -28,6 +29,7 @@ export const useFeeLedgerViewModel = () => {
     const [voiding, setVoiding] = useState<Payment>();
     const [reason, setReason] = useState("");
     const [isOpen, setOpen] = useState(false);
+    const [receipt, setReceipt] = useState<ReceiptTarget>();
 
     // Mặc định chọn đợt mới nhất. Số liệu từng căn và giao dịch của đợt đang chọn tải riêng.
     const latestQuery = useQuery({ queryKey: billingKeys.fees(LATEST_FEES), queryFn: () => billingRepository.list(LATEST_FEES) });
@@ -130,6 +132,9 @@ export const useFeeLedgerViewModel = () => {
             setOpen(true);
         },
         close: () => setOpen(false),
+        receipt,
+        openReceipt: (payment: Payment) => fee && setReceipt({ feeId: fee.id, paymentId: payment.id }),
+        closeReceipt: () => setReceipt(undefined),
         submit: async () => {
             if (!isOpen || !fee || !row) return;
             if (voiding) {
@@ -140,7 +145,12 @@ export const useFeeLedgerViewModel = () => {
                 }
                 return;
             }
-            if (await billing.collect(fee.id, row.apartmentId, draft, () => validatePayment(fee, row.apartmentId, draft))) setOpen(false);
+            const payment = await billing.collect(fee.id, row.apartmentId, draft, () => validatePayment(fee, row.apartmentId, draft));
+            if (payment) {
+                // Ghi xong thì mở biên lai để in ngay (UC-19).
+                setOpen(false);
+                setReceipt({ feeId: fee.id, paymentId: payment.id });
+            }
         },
     };
 };

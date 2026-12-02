@@ -87,6 +87,8 @@ export interface FeeRow {
 
 export interface Payment {
     id: string;
+    /** Số biên lai, tăng dần theo thứ tự ghi nhận. */
+    receiptNo: number;
     apartmentId: string;
     amount: number;
     at: string;
@@ -95,6 +97,20 @@ export interface Payment {
     /** Giao dịch nhập nhầm được huỷ, không xoá để giữ dấu vết. */
     voided?: { at: string; reason: string };
 }
+
+/** Biên lai của một lần nộp (dữ liệu chụp lại lúc lập đợt thu). */
+export interface Receipt extends Payment {
+    amountInWords: string;
+    fee: FeeBase;
+    apartmentCode: string;
+    householdCode: string;
+    owner: string;
+    collectedBy: string;
+    voidedBy: string;
+}
+
+/** Số biên lai hiển thị, ví dụ 42 → "BL-000042". */
+export const formatReceiptNo = (receiptNo: number) => "BL-" + String(receiptNo).padStart(6, "0");
 
 export interface PaymentDraft {
     amount: string;

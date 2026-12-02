@@ -11,8 +11,14 @@ import {
   type Paginated,
   paginate,
 } from '../../common/pagination/pagination.js';
+import { moneyInWords } from '../../common/money/money-words.js';
 import { todayInVietnam } from '../../common/validation/validation.js';
-import { toFeeDetail, toFeeSummary, toPaymentResponse } from './fees.mapper.js';
+import {
+  toFeeBase,
+  toFeeDetail,
+  toFeeSummary,
+  toPaymentResponse,
+} from './fees.mapper.js';
 import { type FeeData, FeesRepository } from './fees.repository.js';
 import {
   type CollectPayment,
@@ -26,6 +32,7 @@ import {
   type FeeSummaryResponse,
   type ListFeesQuery,
   type PaymentResponse,
+  type ReceiptResponse,
   type UpdateFee,
 } from './fees.schemas.js';
 
@@ -422,6 +429,30 @@ export class FeesService {
       }
       return toPaymentResponse((await this.fees.findPayment(paymentId, tx))!);
     });
+  }
+
+  /** Biên lai của một lần nộp trong đợt `feeId`. Giao dịch đã huỷ vẫn xem được (kèm thông tin huỷ). */
+  async receipt(feeId: string, paymentId: string): Promise<ReceiptResponse> {
+    const found = await this.fees.findReceipt(paymentId);
+    if (found?.payment.charge.feeId !== feeId) {
+      throw new AppException(
+        ErrorCode.PAYMENT_NOT_FOUND,
+        'Giao dịch không còn tồn tại.',
+        HttpStatus.NOT_FOUND,
+      );
+    }
+    const { payment, collectedByName, voidedByName } = found;
+    const { charge } = payment;
+    return {
+      ...toPaymentResponse(payment),
+      amountInWords: moneyInWords(payment.amount),
+      fee: toFeeBase(charge.fee),
+      apartmentCode: charge.apartmentCode,
+      householdCode: charge.householdCode,
+      ownerName: charge.ownerName,
+      collectedByName,
+      voidedByName,
+    };
   }
 
   /** Lập danh sách phải thu theo loại khoản thu (xem `create`). Không có dòng nào thì không lập được đợt. */

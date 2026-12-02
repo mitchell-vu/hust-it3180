@@ -11,10 +11,11 @@ import { Button } from "@/components/untitledui/base/buttons/button";
 import { Input } from "@/components/untitledui/base/input/input";
 import { ComboBox } from "@/components/untitledui/base/select/combobox";
 import { Select } from "@/components/untitledui/base/select/select";
-import { type Fee, describeVehicles, formatDate, formatMoney, getRowStatus, isUtility } from "../models/billing.model";
+import { type Fee, describeVehicles, formatDate, formatMoney, formatReceiptNo, getRowStatus, isUtility } from "../models/billing.model";
 import { useFeeLedgerViewModel } from "../viewmodels/use-fee-ledger-view-model";
 import { BillingSelect } from "./billing-select";
 import { BillingTable } from "./billing-table";
+import { ReceiptModal } from "./receipt-modal";
 
 const statuses = [
     { id: "all", label: "Tất cả trạng thái" },
@@ -226,16 +227,22 @@ export const CollectionsView = () => {
                                                         {formatMoney(entry.amount)} · {entry.payer}
                                                     </span>
                                                     <span className="text-tertiary">
+                                                        {formatReceiptNo(entry.receiptNo)} ·{" "}
                                                         <time dateTime={entry.at}>{paymentDate.format(new Date(entry.at))}</time>
                                                         {entry.note && ` · ${entry.note}`}
                                                     </span>
                                                     {entry.voided && <span className="text-error-primary">Đã huỷ: {entry.voided.reason}</span>}
                                                 </div>
-                                                {!entry.voided && (
-                                                    <Button size="sm" color="link-destructive" isDisabled={vm.busy} onPress={() => vm.startVoid(entry)}>
-                                                        Huỷ
+                                                <div className="flex shrink-0 gap-3">
+                                                    <Button size="sm" color="link-gray" isDisabled={vm.busy} onPress={() => vm.openReceipt(entry)}>
+                                                        Biên lai
                                                     </Button>
-                                                )}
+                                                    {!entry.voided && (
+                                                        <Button size="sm" color="link-destructive" isDisabled={vm.busy} onPress={() => vm.startVoid(entry)}>
+                                                            Huỷ
+                                                        </Button>
+                                                    )}
+                                                </div>
                                             </li>
                                         ))}
                                     </ul>
@@ -247,6 +254,7 @@ export const CollectionsView = () => {
                     )}
                 </AppModal>
             )}
+            <ReceiptModal target={vm.receipt} onClose={vm.closeReceipt} />
         </PageContainer>
     );
 };

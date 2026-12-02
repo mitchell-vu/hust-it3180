@@ -15,11 +15,25 @@ import type {
   ReportApartments,
   ReportFilter,
   Statement,
+  StatementFilter,
 } from './reports.schemas.js';
 
 const toWhere = ({ period, type }: ReportFilter): Prisma.FeeWhereInput => ({
   period,
   type,
+});
+
+/** Một kỳ cụ thể được ưu tiên; không có thì lọc theo khoảng kỳ (kỳ dạng YYYY-MM nên so sánh chuỗi đúng thứ tự). */
+const toStatementWhere = ({
+  fromPeriod,
+  toPeriod,
+  ...filter
+}: StatementFilter): Prisma.FeeWhereInput => ({
+  ...toWhere(filter),
+  ...(!filter.period &&
+    (fromPeriod || toPeriod) && {
+      period: { gte: fromPeriod, lte: toPeriod },
+    }),
 });
 
 /**
@@ -107,11 +121,11 @@ export class ReportsService {
   /** Bảng kê mọi khoản của một căn hộ: phải thu, đã thu, còn lại và từng giao dịch. */
   async statement(
     apartmentId: string,
-    filter: ReportFilter,
+    filter: StatementFilter,
   ): Promise<Statement> {
     const ledger = await loadLedger(
       this.prisma,
-      { ...toWhere(filter), charges: { some: { apartmentId } } },
+      { ...toStatementWhere(filter), charges: { some: { apartmentId } } },
       todayInVietnam(),
     );
     const payments = await this.prisma.feePayment.findMany({

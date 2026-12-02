@@ -4,7 +4,7 @@ import { ValidationError, getErrorMessage } from "@/core/errors";
 import { toast } from "@/core/toast";
 import { billingRepository } from "../billing.container";
 import { billingKeys } from "../billing.queries";
-import { type FeeDraft, type PaymentDraft, validateFee, validateVoidReason } from "../models/billing.model";
+import { type FeeDraft, type Payment, type PaymentDraft, validateFee, validateVoidReason } from "../models/billing.model";
 
 /**
  * Phần dùng chung của màn khoản thu và màn thu phí: các thao tác ghi (mỗi màn tự tải dữ liệu của mình).
@@ -51,12 +51,16 @@ export const useBillingViewModel = () => {
                 () => billingRepository.syncCharges(id),
                 ({ added }) => (added ? `Đã bổ sung ${added} căn hộ vào đợt thu` : "Đợt thu đã có đủ các căn hộ"),
             ),
-        /** `validate` chạy trước khi gọi API (kiểm tra với số liệu đang hiển thị). */
-        collect: (feeId: string, apartmentId: string, draft: PaymentDraft, validate: () => void) =>
-            commit(async () => {
+        /** `validate` chạy trước khi gọi API (kiểm tra với số liệu đang hiển thị). Trả về giao dịch vừa ghi nếu thành công. */
+        collect: async (feeId: string, apartmentId: string, draft: PaymentDraft, validate: () => void) => {
+            let payment: Payment | undefined;
+            const ok = await commit(async () => {
                 validate();
-                return billingRepository.collect(feeId, apartmentId, draft);
-            }, "Đã ghi nhận thanh toán"),
+                payment = await billingRepository.collect(feeId, apartmentId, draft);
+                return payment;
+            }, "Đã ghi nhận thanh toán");
+            return ok ? payment : undefined;
+        },
         voidPayment: (feeId: string, paymentId: string, reason: string) =>
             commit(async () => {
                 validateVoidReason(reason);
