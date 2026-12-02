@@ -1,6 +1,7 @@
 import { type PropsWithChildren, createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { httpClient } from "@/core/http/http-client";
 import { tokenStore } from "@/core/http/token-store";
+import { queryClient } from "@/core/query/query-client";
 import { toast } from "@/core/toast";
 import { authRepository, sessionRepository } from "../auth.container";
 import { type AuthUser, type LoginInput, SessionInvalidError } from "../models/auth.model";
@@ -37,6 +38,8 @@ export const AuthSessionProvider = ({ children }: PropsWithChildren) => {
     const clearSession = useCallback(() => {
         sessionRepository.clear();
         tokenStore.clear();
+        // Bỏ dữ liệu đã cache của người dùng cũ, người đăng nhập sau không thấy được.
+        queryClient.clear();
         setUser(null);
     }, []);
 
@@ -76,6 +79,7 @@ export const AuthSessionProvider = ({ children }: PropsWithChildren) => {
     const login = useCallback(async (input: LoginInput) => {
         assertValidLogin(input);
         const loggedIn = await authRepository.login(input.email.trim(), input.password, input.remember);
+        queryClient.clear();
         sessionRepository.save(loggedIn, input.remember);
         setUser(loggedIn);
         return loggedIn;

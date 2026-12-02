@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { SortDescriptor } from "react-aria-components";
 import { getErrorMessage } from "@/core/errors";
 import { toast } from "@/core/toast";
@@ -6,6 +7,7 @@ import { usePagination } from "@/core/use-pagination";
 import { ROLE_LABELS, useAuthSession } from "@/features/auth";
 import { EMPTY_FILTER, type UserAccount, type UserFilter, UserNotFoundError } from "../models/user.model";
 import { userRepository } from "../user-management.container";
+import { userKeys } from "../user-management.queries";
 
 /** Hộp thoại đang mở trên màn quản trị tài khoản. */
 export type UserDialog = { type: "create" } | { type: "role"; user: UserAccount } | { type: "lock" | "unlock" | "delete"; user: UserAccount } | null;
@@ -24,9 +26,22 @@ export const useUserManagementViewModel = () => {
     const { user: currentUser } = useAuthSession();
 
     const [filter, setFilter] = useState<UserFilter>(EMPTY_FILTER);
-    const [users, setUsers] = useState<UserAccount[]>([]);
-    const [isLoading, setIsLoading] = useState(true);
-    const [loadError, setLoadError] = useState<string>();
+    // Ô tìm kiếm được debounce để không gọi API theo từng phím; đổi vai trò / trạng thái thì lọc ngay.
+    const [queryFilter, setQueryFilter] = useState<UserFilter>(EMPTY_FILTER);
+    useEffect(() => {
+        const timer = setTimeout(() => setQueryFilter(filter), filter.search !== queryFilter.search ? SEARCH_DEBOUNCE_MS : 0);
+        return () => clearTimeout(timer);
+    }, [filter, queryFilter.search]);
+
+    const queryClient = useQueryClient();
+    const usersQuery = useQuery({
+        queryKey: userKeys.list(queryFilter),
+        queryFn: () => userRepository.list(queryFilter),
+        // Giữ danh sách cũ trong lúc tải kết quả lọc mới, tránh bảng nhấp nháy.
+        placeholderData: keepPreviousData,
+    });
+    const users = useMemo(() => usersQuery.data ?? [], [usersQuery.data]);
+    const reload = () => queryClient.invalidateQueries({ queryKey: userKeys.all });
     const [sortDescriptor, setSortDescriptor] = useState<SortDescriptor>({ column: "createdAt", direction: "descending" });
 
     const [dialog, setDialog] = useState<UserDialog>(null);
@@ -34,25 +49,15 @@ export const useUserManagementViewModel = () => {
     const [isDialogOpen, setIsDialogOpen] = useState(false);
     // Đổi mỗi lần mở để form bên trong modal được tạo mới (reset state).
     const [dialogKey, setDialogKey] = useState(0);
-    const [isActing, setIsActing] = useState(false);
-
-    const load = useCallback(async (f: UserFilter) => {
-        setIsLoading(true);
-        setLoadError(undefined);
-        try {
-            setUsers(await userRepository.list(f));
-        } catch (error) {
-            setLoadError(getErrorMessage(error));
-        } finally {
-            setIsLoading(false);
-        }
-    }, []);
-
-    // Tải lại mỗi khi bộ lọc đổi; ô tìm kiếm được debounce để không gọi API theo từng phím.
-    useEffect(() => {
-        const timer = setTimeout(() => load(filter), filter.search ? SEARCH_DEBOUNCE_MS : 0);
-        return () => clearTimeout(timer);
-    }, [filter, load]);
+    const actionMutation = useMutation({
+        mutationFn: async ({ type, user }: { type: "lock" | "unlock" | "delete"; user: UserAccount }) => {
+            if (type === "delete") await userRepository.remove(user.id);
+            else await userRepository.updateStatus(user.id, type === "lock" ? "locked" : "active");
+        },
+        // Tài khoản đã bị người khác xoá: tải lại danh sách để nó biến mất.
+        onError: (error) => error instanceof UserNotFoundError && reload(),
+    });
+    const isActing = actionMutation.isPending;
 
     const sortedUsers = useMemo(() => {
         const direction = sortDescriptor.direction === "descending" ? -1 : 1;
@@ -82,7 +87,7 @@ export const useUserManagementViewModel = () => {
     const finish = (title: string, description?: string) => {
         setIsDialogOpen(false);
         toast.add({ type: "success", title, description });
-        load(filter);
+        void reload();
     };
 
     /** Xác nhận khoá / mở khoá / xoá cho hộp thoại đang mở. */
@@ -90,20 +95,12 @@ export const useUserManagementViewModel = () => {
         if (!dialog || (dialog.type !== "lock" && dialog.type !== "unlock" && dialog.type !== "delete")) return;
         const { type, user } = dialog;
 
-        setIsActing(true);
         try {
-            if (type === "delete") {
-                await userRepository.remove(user.id);
-                finish("Đã xoá tài khoản", `Tài khoản của ${user.name} đã bị xoá.`);
-            } else {
-                await userRepository.updateStatus(user.id, type === "lock" ? "locked" : "active");
-                finish(type === "lock" ? "Đã khoá tài khoản" : "Đã mở khoá tài khoản", user.name);
-            }
+            await actionMutation.mutateAsync({ type, user });
+            if (type === "delete") finish("Đã xoá tài khoản", `Tài khoản của ${user.name} đã bị xoá.`);
+            else finish(type === "lock" ? "Đã khoá tài khoản" : "Đã mở khoá tài khoản", user.name);
         } catch (error) {
             toast.add({ type: "error", title: "Không thực hiện được", description: getErrorMessage(error) });
-            if (error instanceof UserNotFoundError) load(filter);
-        } finally {
-            setIsActing(false);
         }
     };
 
@@ -112,8 +109,8 @@ export const useUserManagementViewModel = () => {
         users: sortedUsers,
         pageUsers: page.items,
         pagination: page.pagination,
-        isLoading,
-        loadError,
+        isLoading: usersQuery.isPending || (usersQuery.isFetching && usersQuery.isPlaceholderData),
+        loadError: usersQuery.isError ? getErrorMessage(usersQuery.error) : undefined,
         filter,
         hasActiveFilter: filter.search !== "" || filter.role !== "all" || filter.status !== "all",
         sortDescriptor,
@@ -127,7 +124,7 @@ export const useUserManagementViewModel = () => {
         setStatusFilter: (status: UserFilter["status"]) => setFilter((f) => ({ ...f, status })),
         clearFilter: () => setFilter(EMPTY_FILTER),
         setSortDescriptor,
-        retry: () => load(filter),
+        retry: () => void usersQuery.refetch(),
 
         openCreate: () => openDialog({ type: "create" }),
         openRole: (user: UserAccount) => openDialog({ type: "role", user }),

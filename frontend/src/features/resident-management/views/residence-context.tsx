@@ -1,5 +1,9 @@
-import { getRecordHistory } from "../models/residence-history";
+import { useQuery } from "@tanstack/react-query";
+import { getErrorMessage } from "@/core/errors";
+import { describeHistory } from "../models/residence-history";
 import { type ResidenceKind, type ResidenceSnapshot } from "../models/residence.model";
+import { residenceKeys } from "../residence.queries";
+import { residenceRepository } from "../resident-management.container";
 
 interface ResidenceContextProps {
     kind: ResidenceKind;
@@ -10,7 +14,11 @@ interface ResidenceContextProps {
 const historyDate = new Intl.DateTimeFormat("vi-VN", { dateStyle: "short", timeStyle: "short", timeZone: "Asia/Ho_Chi_Minh" });
 
 export const ResidenceContext = ({ kind, recordId, data }: ResidenceContextProps) => {
-    const history = getRecordHistory(kind, recordId, data);
+    const historyQuery = useQuery({
+        queryKey: residenceKeys.history(kind, recordId),
+        queryFn: () => residenceRepository.history(kind, recordId),
+    });
+    const history = describeHistory(historyQuery.data ?? [], data);
     const households = kind === "apartments" ? data.households.filter((item) => item.apartmentId === recordId) : undefined;
 
     return (
@@ -34,7 +42,11 @@ export const ResidenceContext = ({ kind, recordId, data }: ResidenceContextProps
             )}
             <section className="border-t border-secondary pt-4 text-sm">
                 <h3 className="font-semibold text-primary">Lịch sử thay đổi</h3>
-                {history.length ? (
+                {historyQuery.isPending ? (
+                    <p className="mt-2 text-tertiary">Đang tải lịch sử…</p>
+                ) : historyQuery.isError ? (
+                    <p className="mt-2 text-error-primary">{getErrorMessage(historyQuery.error)}</p>
+                ) : history.length ? (
                     <ol className="mt-2 max-h-52 space-y-3 overflow-y-auto">
                         {history.map((entry) => (
                             <li key={entry.id}>

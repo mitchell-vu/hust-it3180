@@ -1,5 +1,5 @@
 import { type ResidenceDefinition, apartmentDefinition, displayField, householdDefinition, residentDefinition, stayDefinition } from "./residence-fields";
-import type { ResidenceKind, ResidenceRecord, ResidenceSnapshot } from "./residence.model";
+import type { ResidenceHistoryEntry, ResidenceKind, ResidenceRecord, ResidenceSnapshot } from "./residence.model";
 
 const describe = <K extends ResidenceKind>(
     definition: ResidenceDefinition<K>,
@@ -20,14 +20,18 @@ const describe = <K extends ResidenceKind>(
     return `${definition.name(after)} · ${changes.join("; ")}`;
 };
 
-export const getRecordHistory = (kind: ResidenceKind, id: string, data: ResidenceSnapshot) => {
+/**
+ * Câu mô tả cho từng mục lịch sử của một hồ sơ (backend đã lọc đúng hồ sơ, kể cả thay đổi của thành viên trong hộ).
+ * Bản ghi đã bị xoá không còn trong `data`, nên lấy nhãn (mã căn, tên…) từ ảnh chụp `before` trong lịch sử.
+ */
+export const describeHistory = (entries: ResidenceHistoryEntry[], data: ResidenceSnapshot) => {
     const labels: ResidenceSnapshot = {
         ...data,
         apartments: [...data.apartments],
         households: [...data.households],
         residents: [...data.residents],
     };
-    for (const { change } of data.history) {
+    for (const { change } of entries) {
         if (change.after || !change.before) continue;
         switch (change.kind) {
             case "apartments":
@@ -42,21 +46,17 @@ export const getRecordHistory = (kind: ResidenceKind, id: string, data: Residenc
         }
     }
 
-    return data.history.flatMap((entry) => {
+    return entries.map((entry) => {
         const { change } = entry;
-        const own = change.kind === kind && (change.after ?? change.before)?.id === id;
-        const householdMember = kind === "households" && change.kind === "residents" && (change.before?.householdId === id || change.after?.householdId === id);
-        if (!own && !householdMember) return [];
-
         switch (change.kind) {
             case "apartments":
-                return [{ ...entry, text: describe(apartmentDefinition, labels, change.before, change.after) }];
+                return { ...entry, text: describe(apartmentDefinition, labels, change.before, change.after) };
             case "households":
-                return [{ ...entry, text: describe(householdDefinition, labels, change.before, change.after) }];
+                return { ...entry, text: describe(householdDefinition, labels, change.before, change.after) };
             case "stays":
-                return [{ ...entry, text: describe(stayDefinition, labels, change.before, change.after) }];
+                return { ...entry, text: describe(stayDefinition, labels, change.before, change.after) };
             case "residents":
-                return [{ ...entry, text: describe(residentDefinition, labels, change.before, change.after) }];
+                return { ...entry, text: describe(residentDefinition, labels, change.before, change.after) };
         }
     });
 };

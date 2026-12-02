@@ -15,11 +15,11 @@ npm run start:dev
 
 Mở http://localhost:3000/docs → `POST /auth/login` → copy `accessToken` → **Authorize**.
 
-| Email               | Mật khẩu    | Vai trò             |
-| ------------------- | ----------- | ------------------- |
-| admin@bluemoon.vn   | Admin@123   | admin               |
-| quanly@bluemoon.vn  | Manager@123 | manager             |
-| ketoan@bluemoon.vn  | Ketoan@123  | accountant          |
+| Email               | Mật khẩu    | Vai trò              |
+| ------------------- | ----------- | -------------------- |
+| admin@bluemoon.vn   | Admin@123   | admin                |
+| quanly@bluemoon.vn  | Manager@123 | manager              |
+| ketoan@bluemoon.vn  | Ketoan@123  | accountant           |
 | levancu@bluemoon.vn | Levancu@123 | accountant (bị khoá) |
 
 OTP quên mật khẩu (v1.0 chưa gửi email thật) được in ra log server: `[Mail] ... Mã OTP: 123456`.
@@ -46,20 +46,24 @@ src/
    ├─ users/               # bảng users + quản trị tài khoản (admin)
    ├─ account/             # /me: hồ sơ, đổi mật khẩu
    ├─ mail/                # MailService (v1.0: ConsoleMailService)
-   └─ apartments/          # CRUD căn hộ
+   ├─ apartments/          # CRUD căn hộ
+   ├─ households/          # hộ khẩu
+   ├─ residents/           # nhân khẩu
+   ├─ stays/               # tạm trú / tạm vắng
+   └─ residence-history/   # lịch sử thay đổi hồ sơ dân cư + ResidencePolicy dùng chung
 ```
 
 Mỗi feature module có cùng khuôn:
 
-| File                 | Việc                                                                  |
-| -------------------- | --------------------------------------------------------------------- |
-| `*.controller.ts`    | Chỉ HTTP: param, gọi 1 hàm service, status code, `@Can()`, Swagger    |
-| `*.service.ts`       | Nghiệp vụ, ném `AppException` có `code`                               |
-| `*.repository.ts`    | Query Prisma; không trả password hash ra ngoài                        |
-| `*.schemas.ts`       | Zod schema request + response (Swagger sinh từ đây)                   |
-| `*.mapper.ts`        | Row → response (không trả row thô)                                    |
-| `*.policy.ts`        | Ai được làm gì, theo **permission**                                   |
-| `*.spec.ts`          | Unit test (Vitest)                                                    |
+| File              | Việc                                                               |
+| ----------------- | ------------------------------------------------------------------ |
+| `*.controller.ts` | Chỉ HTTP: param, gọi 1 hàm service, status code, `@Can()`, Swagger |
+| `*.service.ts`    | Nghiệp vụ, ném `AppException` có `code`                            |
+| `*.repository.ts` | Query Prisma; không trả password hash ra ngoài                     |
+| `*.schemas.ts`    | Zod schema request + response (Swagger sinh từ đây)                |
+| `*.mapper.ts`     | Row → response (không trả row thô)                                 |
+| `*.policy.ts`     | Ai được làm gì, theo **permission**                                |
+| `*.spec.ts`       | Unit test (Vitest)                                                 |
 
 ### Xác thực
 
@@ -87,46 +91,76 @@ Mỗi feature module có cùng khuôn:
 
 ## API v1.0
 
-| Method | Path                            | Quyền                                 |
-| ------ | ------------------------------- | ------------------------------------- |
-| POST   | `/auth/login`                   | public                                |
-| POST   | `/auth/refresh`                 | public                                |
-| POST   | `/auth/logout`                  | public (gửi refresh token)            |
-| GET    | `/auth/me`                      | đã đăng nhập — user + `permissions[]` |
-| POST   | `/auth/forgot-password`         | public                                |
-| POST   | `/auth/forgot-password/verify`  | public                                |
-| POST   | `/auth/reset-password`          | public                                |
-| GET    | `/me`                           | đã đăng nhập                          |
-| PATCH  | `/me`                           | đã đăng nhập                          |
-| POST   | `/me/change-password`           | đã đăng nhập — trả cặp token mới      |
-| GET    | `/users`                        | `accounts.manage`                     |
-| GET    | `/users/:id`                    | `accounts.manage`                     |
-| POST   | `/users`                        | `accounts.manage`                     |
-| PATCH  | `/users/:id/role`               | `accounts.manage`                     |
-| PATCH  | `/users/:id/status`             | `accounts.manage`                     |
-| DELETE | `/users/:id`                    | `accounts.manage`                     |
-| GET    | `/apartments`                   | `residents.manage` hoặc `fees.manage` |
-| GET    | `/apartments/:id`               | `residents.manage` hoặc `fees.manage` |
-| POST   | `/apartments`                   | `residents.manage`                    |
-| PATCH  | `/apartments/:id`               | `residents.manage`                    |
-| DELETE | `/apartments/:id`               | `residents.manage`                    |
+| Method | Path                                 | Quyền                                                       |
+| ------ | ------------------------------------ | ----------------------------------------------------------- |
+| POST   | `/auth/login`                        | public                                                      |
+| POST   | `/auth/refresh`                      | public                                                      |
+| POST   | `/auth/logout`                       | public (gửi refresh token)                                  |
+| GET    | `/auth/me`                           | đã đăng nhập — user + `permissions[]`                       |
+| POST   | `/auth/forgot-password`              | public                                                      |
+| POST   | `/auth/forgot-password/verify`       | public                                                      |
+| POST   | `/auth/reset-password`               | public                                                      |
+| GET    | `/me`                                | đã đăng nhập                                                |
+| PATCH  | `/me`                                | đã đăng nhập                                                |
+| POST   | `/me/change-password`                | đã đăng nhập — trả cặp token mới                            |
+| GET    | `/users`                             | `accounts.manage`                                           |
+| GET    | `/users/:id`                         | `accounts.manage`                                           |
+| POST   | `/users`                             | `accounts.manage`                                           |
+| PATCH  | `/users/:id/role`                    | `accounts.manage`                                           |
+| PATCH  | `/users/:id/status`                  | `accounts.manage`                                           |
+| DELETE | `/users/:id`                         | `accounts.manage`                                           |
+| GET    | `/apartments`                        | `residents.manage` hoặc `fees.manage`                       |
+| GET    | `/apartments/:id`                    | `residents.manage` hoặc `fees.manage`                       |
+| POST   | `/apartments`                        | `residents.manage`                                          |
+| PATCH  | `/apartments/:id`                    | `residents.manage`                                          |
+| DELETE | `/apartments/:id`                    | `residents.manage` — 409 nếu còn hộ khẩu                    |
+| GET    | `/households`                        | `residents.manage`                                          |
+| GET    | `/households/:id`                    | `residents.manage`                                          |
+| POST   | `/households`                        | `residents.manage`                                          |
+| PATCH  | `/households/:id`                    | `residents.manage`                                          |
+| DELETE | `/households/:id`                    | `residents.manage` — 409 nếu còn nhân khẩu                  |
+| GET    | `/residents`                         | `residents.manage`                                          |
+| GET    | `/residents/:id`                     | `residents.manage`                                          |
+| POST   | `/residents`                         | `residents.manage`                                          |
+| PATCH  | `/residents/:id`                     | `residents.manage`                                          |
+| DELETE | `/residents/:id`                     | `residents.manage` — 409 nếu là chủ hộ / còn đăng ký cư trú |
+| GET    | `/stays`                             | `residents.manage`                                          |
+| GET    | `/stays/:id`                         | `residents.manage`                                          |
+| POST   | `/stays`                             | `residents.manage`                                          |
+| PATCH  | `/stays/:id`                         | `residents.manage`                                          |
+| DELETE | `/stays/:id`                         | `residents.manage`                                          |
+| GET    | `/residence-history?kind=&recordId=` | `residents.manage` — lịch sử một hồ sơ                      |
+
+### Quy tắc của cụm dân cư
+
+- Chủ hộ phải là nhân khẩu **đang cư trú** của chính hộ đó. Hộ mới chưa có thành viên nên chưa chọn chủ hộ: thêm thành viên rồi sửa hộ.
+- Chủ hộ không được chuyển hộ, đổi trạng thái hay bị xoá khi chưa đổi chủ hộ khác.
+- Tạm vắng phải là nhân khẩu trong hệ thống; tạm trú có thể là người ngoài (`guestName`). Các đăng ký của cùng một nhân khẩu không được chồng ngày.
+- Không xoá được căn còn hộ khẩu, hộ còn nhân khẩu (kể cả đã chuyển đi / đã mất), nhân khẩu còn đăng ký cư trú: khoá ngoại `ON DELETE RESTRICT`, API trả 409.
+- Mọi thao tác thêm / sửa / xoá hồ sơ dân cư (kể cả căn hộ) được ghi vào `residence_changes` trong cùng transaction: ảnh chụp trước/sau, người làm, thời điểm.
+- Các quy tắc "kiểm tra rồi ghi" khoá dòng nhân khẩu bằng `SELECT … FOR UPDATE` để hai request đồng thời không cùng lọt qua.
 
 ### Lỗi
 
 ```json
-{ "statusCode": 409, "code": "APARTMENT_CODE_TAKEN", "message": "Mã căn hộ đã tồn tại.", "errors": { "code": "Mã căn hộ đã tồn tại." } }
+{
+  "statusCode": 409,
+  "code": "APARTMENT_CODE_TAKEN",
+  "message": "Mã căn hộ đã tồn tại.",
+  "errors": { "code": "Mã căn hộ đã tồn tại." }
+}
 ```
 
 `errors` (lỗi theo trường) có ở lỗi validate và các lỗi gắn với một ô nhập. Danh sách mã: `src/common/errors/error-codes.ts`.
 
 ## Lệnh
 
-| Lệnh                  | Việc                                  |
-| --------------------- | ------------------------------------- |
-| `npm run start:dev`   | chạy dev, watch                       |
-| `npm run db:migrate`  | tạo/áp migration (dev)                |
-| `npm run db:deploy`   | áp migration (production)             |
-| `npm run db:seed`     | dữ liệu mẫu                           |
-| `npm run db:studio`   | Prisma Studio                         |
-| `npm test`            | unit test                             |
-| `npm run lint`        | oxlint                                |
+| Lệnh                 | Việc                      |
+| -------------------- | ------------------------- |
+| `npm run start:dev`  | chạy dev, watch           |
+| `npm run db:migrate` | tạo/áp migration (dev)    |
+| `npm run db:deploy`  | áp migration (production) |
+| `npm run db:seed`    | dữ liệu mẫu               |
+| `npm run db:studio`  | Prisma Studio             |
+| `npm test`           | unit test                 |
+| `npm run lint`       | oxlint                    |

@@ -1,51 +1,33 @@
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ValidationError, getErrorMessage } from "@/core/errors";
 import { toast } from "@/core/toast";
 import { useAuthSession } from "@/features/auth";
 import { accountRepository } from "../account.container";
-import type { Profile, ProfileField } from "../models/account.model";
+import { accountKeys } from "../account.queries";
+import type { ProfileField, UpdateProfileInput } from "../models/account.model";
 import { assertValidProfile } from "../models/account.validation";
 
 /** Xem / sửa thông tin cá nhân của người đang đăng nhập. */
 export const useProfileViewModel = () => {
     const { user, updateUser } = useAuthSession();
 
-    const [profile, setProfile] = useState<Profile>();
-    const [loadError, setLoadError] = useState<string>();
-    const [name, setName] = useState("");
-    const [phone, setPhone] = useState("");
+    const queryClient = useQueryClient();
+    const profileQuery = useQuery({ queryKey: accountKeys.profile(), queryFn: () => accountRepository.getProfile() });
+    const profile = profileQuery.data;
+    const saveMutation = useMutation({
+        mutationFn: (input: UpdateProfileInput) => accountRepository.updateProfile(input),
+        onSuccess: (saved) => queryClient.setQueryData(accountKeys.profile(), saved),
+    });
 
+    // Form = hồ sơ từ server, đè lên bởi những gì người dùng đang sửa (chưa lưu). Lưu xong / huỷ thì bỏ phần sửa.
+    const [edits, setEdits] = useState<Partial<UpdateProfileInput>>({});
     const [fieldErrors, setFieldErrors] = useState<Partial<Record<ProfileField, string>>>({});
-    const [isSaving, setIsSaving] = useState(false);
+    const name = edits.name ?? profile?.name ?? "";
+    const phone = edits.phone ?? profile?.phone ?? "";
 
-    const fillForm = useCallback((p: Profile) => {
-        setProfile(p);
-        setName(p.name);
-        setPhone(p.phone);
-    }, []);
-
-    useEffect(() => {
-        let cancelled = false;
-        accountRepository
-            .getProfile()
-            .then((p) => !cancelled && fillForm(p))
-            .catch((error) => !cancelled && setLoadError(getErrorMessage(error)));
-        return () => {
-            cancelled = true;
-        };
-    }, [fillForm]);
-
-    const retry = async () => {
-        setLoadError(undefined);
-        try {
-            fillForm(await accountRepository.getProfile());
-        } catch (error) {
-            setLoadError(getErrorMessage(error));
-        }
-    };
-
-    const updateField = (field: ProfileField, setter: (v: string) => void) => (value: string) => {
-        setter(value);
+    const updateField = (field: ProfileField) => (value: string) => {
+        setEdits((prev) => ({ ...prev, [field]: value }));
         setFieldErrors((prev) => ({ ...prev, [field]: undefined }));
     };
 
@@ -53,39 +35,36 @@ export const useProfileViewModel = () => {
 
     return {
         profile,
-        isLoading: !profile && !loadError,
-        loadError,
-        retry,
+        isLoading: profileQuery.isPending,
+        loadError: profileQuery.isError ? getErrorMessage(profileQuery.error) : undefined,
+        retry: () => void profileQuery.refetch(),
         name,
         phone,
         fieldErrors,
-        isSaving,
+        isSaving: saveMutation.isPending,
         isDirty,
 
-        setName: updateField("name", setName),
-        setPhone: updateField("phone", setPhone),
+        setName: updateField("name"),
+        setPhone: updateField("phone"),
 
         reset: () => {
-            if (profile) fillForm(profile);
+            setEdits({});
             setFieldErrors({});
         },
 
         save: async () => {
             setFieldErrors({});
-            setIsSaving(true);
             try {
                 const input = { name, phone };
                 assertValidProfile(input);
-                const saved = await accountRepository.updateProfile(input);
-                fillForm(saved);
+                const saved = await saveMutation.mutateAsync(input);
+                setEdits({});
                 // màn này nằm sau RequireAuth nên luôn có user
                 updateUser({ ...user!, name: saved.name });
                 toast.add({ type: "success", title: "Đã lưu thông tin cá nhân" });
             } catch (error) {
                 if (error instanceof ValidationError) setFieldErrors(error.fieldErrors);
                 else toast.add({ type: "error", title: "Không lưu được thông tin", description: getErrorMessage(error) });
-            } finally {
-                setIsSaving(false);
             }
         },
     };

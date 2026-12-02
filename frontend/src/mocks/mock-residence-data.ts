@@ -256,5 +256,4 @@ export const createMockResidenceData = (): ResidenceSnapshot => ({
             reason: "Thuê căn hộ",
         },
     ],
-    history: [],
 });
