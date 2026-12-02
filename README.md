@@ -138,15 +138,16 @@ Sửa `DATABASE_URL` trong `backend/.env` cho khớp (user, mật khẩu, cổng
 
 ## 6. Lỗi hay gặp
 
-| Hiện tượng                                                         | Cách xử lý                                                                                                                              |
-| ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
-| Backend báo `Biến môi trường không hợp lệ ... JWT_SECRET`          | Chưa điền `JWT_SECRET`, hoặc khoá ngắn hơn 32 ký tự. Làm lại bước 2b.                                                                   |
-| Backend báo `DatabaseNotReachable` / `Can't reach database server` | Database chưa chạy: mở Docker Desktop rồi chạy `npm run db:up`.                                                                         |
-| `db:up` báo cổng 5432 đã bị chiếm                                  | Máy đang có PostgreSQL khác chạy. Tắt nó đi, hoặc đổi `POSTGRES_PORT=5433` **và** cổng trong `DATABASE_URL` thành `5433`.               |
-| Frontend báo "Không kết nối được máy chủ"                          | Backend chưa chạy, hoặc `VITE_API_URL` trỏ sai địa chỉ.                                                                                 |
-| `npm run dev` báo cổng 5173 đã bị chiếm                            | Đang có một Vite khác chạy, tắt nó đi. Frontend phải chạy đúng cổng 5173 vì backend chỉ cho phép (CORS) origin `http://localhost:5173`. |
-| Đăng nhập báo "Bạn thao tác quá nhanh"                             | Giới hạn 10 lần đăng nhập mỗi phút. Đợi 1 phút.                                                                                         |
-| Muốn xoá sạch dữ liệu làm lại từ đầu                               | Trong `backend/`: `npx prisma migrate reset` (**xoá toàn bộ dữ liệu**), rồi `npm run db:seed`.                                          |
+| Hiện tượng                                                                                                                  | Cách xử lý                                                                                                                                                                   |
+| --------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Backend báo `Biến môi trường không hợp lệ ... JWT_SECRET`                                                                   | Chưa điền `JWT_SECRET`, hoặc khoá ngắn hơn 32 ký tự. Làm lại bước 2b.                                                                                                        |
+| Seed / backend báo `Cannot read properties of undefined (reading 'findUnique')` (hoặc thiếu bảng nào đó trong `prisma.xxx`) | Prisma client cũ, chưa generate lại sau khi pull schema mới. Trong `backend/` chạy `npx prisma generate` (từ giờ `npm run db:migrate` và `npm run db:seed` tự làm bước này). |
+| Backend báo `DatabaseNotReachable` / `Can't reach database server`                                                          | Database chưa chạy: mở Docker Desktop rồi chạy `npm run db:up`.                                                                                                              |
+| `db:up` báo cổng 5432 đã bị chiếm                                                                                           | Máy đang có PostgreSQL khác chạy. Tắt nó đi, hoặc đổi `POSTGRES_PORT=5433` **và** cổng trong `DATABASE_URL` thành `5433`.                                                    |
+| Frontend báo "Không kết nối được máy chủ"                                                                                   | Backend chưa chạy, hoặc `VITE_API_URL` trỏ sai địa chỉ.                                                                                                                      |
+| `npm run dev` báo cổng 5173 đã bị chiếm                                                                                     | Đang có một Vite khác chạy, tắt nó đi. Frontend phải chạy đúng cổng 5173 vì backend chỉ cho phép (CORS) origin `http://localhost:5173`.                                      |
+| Đăng nhập báo "Bạn thao tác quá nhanh"                                                                                      | Giới hạn 10 lần đăng nhập mỗi phút. Đợi 1 phút.                                                                                                                              |
+| Muốn xoá sạch dữ liệu làm lại từ đầu                                                                                        | Trong `backend/`: `npx prisma migrate reset` (**xoá toàn bộ dữ liệu**), rồi `npm run db:seed`.                                                                               |
 
 ## 7. Lệnh khác
 

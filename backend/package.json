@@ -17,7 +17,7 @@
     "start:prod": "node dist/main.js",
     "db:up": "docker compose up -d db",
     "db:down": "docker compose down",
-    "db:migrate": "prisma migrate dev",
+    "db:migrate": "prisma migrate dev && prisma generate",
     "db:studio": "prisma studio",
     "deploy": "nest deploy",
     "lint": "oxlint --type-aware src/ test/",
@@ -26,6 +26,7 @@
     "test:cov": "vitest run --coverage",
     "test:debug": "vitest --inspect-brk --no-file-parallelism",
     "test:e2e": "vitest run --config ./vitest.config.e2e.ts",
+    "predb:seed": "prisma generate",
     "db:seed": "prisma db seed",
     "db:deploy": "prisma migrate deploy"
   },
