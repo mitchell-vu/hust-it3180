@@ -1,5 +1,4 @@
 import type { AccountRepository } from "./repositories/account.repository";
-import { MockAccountRepository } from "./repositories/mock-account.repository";
+import { ApiAccountRepository } from "./repositories/api-account.repository";
 
-/** Có backend → thay bằng `new ApiAccountRepository(httpClient)`. */
-export const accountRepository: AccountRepository = new MockAccountRepository();
+export const accountRepository: AccountRepository = new ApiAccountRepository();

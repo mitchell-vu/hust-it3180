@@ -69,6 +69,11 @@ Mỗi feature module có cùng khuôn:
 - User được load lại từ DB ở mỗi request: khoá / xoá / đổi vai trò có hiệu lực ngay.
 - Refresh token lưu trong Postgres (chỉ lưu SHA-256), OTP và reset token cũng chỉ lưu hash.
 - Rate limit: đăng nhập 10 lần/phút/IP, quên mật khẩu 3 lần/phút/IP, OTP tối đa 5 lần thử mỗi mã.
+- Quên mật khẩu luôn trả 204, kể cả email không tồn tại hoặc bị khoá (không lộ email nào có trong hệ thống).
+
+### Tìm kiếm
+
+`?search=` của căn hộ và tài khoản không phân biệt hoa thường và **không dấu** ("nguyen" khớp "Nguyễn", "do" khớp "Đỗ"), dùng extension `unaccent` của Postgres (migration `unaccent_search`). Thêm bảng/cột tìm kiếm ở `src/common/database/unaccent-search.ts`.
 
 ### Phân quyền
 

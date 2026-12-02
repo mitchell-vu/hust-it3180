@@ -5,10 +5,11 @@ MVVM + Repository, chia theo **feature**. Mỗi feature (auth, hộ khẩu, kho�
 ```
 src/
 ├─ core/                     # Dùng chung mọi feature: lỗi (AppError, ValidationError), hàm validate, toast, xuất CSV
+│  └─ http/                  # Gọi API backend: httpClient (token + tự refresh), tokenStore, ApiError
 ├─ components/untitledui/    # UI kit UntitledUI — KHÔNG sửa trực tiếp, xem UNTITLEDUI_CHANGES.md
 ├─ components/ui/            # Component của app ghép từ UntitledUI (PageHeader, AppModal, ConfirmDialog, Toaster, Skeleton…)
 ├─ utils/                    # Hàm tiện ích (cx, định dạng ngày, chữ viết tắt cho avatar)
-├─ mocks/                    # "Database" giả lập backend (localStorage); xoá khi có API thật
+├─ mocks/                    # Dữ liệu giả lập cho phần backend CHƯA có API (hộ khẩu, nhân khẩu, tạm trú, thu phí)
 ├─ app/                      # Routes, layout, sidebar, menu theo quyền (navigation.ts)
 └─ features/<feature>/
    ├─ models/                # Kiểu dữ liệu, hằng số, lỗi nghiệp vụ, hàm validate (thuần, không React)
@@ -81,29 +82,33 @@ Menu và route kiểm tra theo **quyền**, không theo vai trò.
 - Chặn route: bọc bằng `<RequirePermission permission="..." />` (không đủ quyền → trang 403).
 - Trong component: `const { can } = useAuthSession(); can("fees.manage")`.
 
-## Chuyển từ mock sang backend
+## Gọi API backend
 
-1. Viết `Api<Tên>Repository implements <Tên>Repository` gọi API NestJS (endpoint dự kiến ghi trong comment của từng interface).
-2. Đổi một dòng trong `<feature>.container.ts`.
-3. Xoá thư mục `src/mocks/`.
+Chạy backend (`backend/README.md`) rồi `npm run dev`: Vite proxy `/api` → `http://localhost:3000`, không cần CORS.
+Backend chạy chỗ khác thì đặt `VITE_API_PROXY_TARGET` (dev) hoặc `VITE_API_URL` (build), xem `.env.example`.
 
-ViewModel và View không phải sửa.
+| Feature                              | Nguồn dữ liệu                                                                     |
+| ------------------------------------ | --------------------------------------------------------------------------------- |
+| `auth`, `account`, `user-management` | API thật                                                                          |
+| `resident-management`                | Căn hộ: API thật. Hộ khẩu, nhân khẩu, tạm trú: mock (`HybridResidenceRepository`) |
+| `billing`                            | Mock                                                                              |
 
-## Tài khoản mẫu (mock)
+- Repository gọi `httpClient` (`core/http/http-client.ts`); ViewModel và View không biết có API.
+- `httpClient` gắn access token, gặp 401 thì refresh **một lần** (gộp request đồng thời, khoá giữa các tab vì refresh token chỉ dùng được một lần) rồi gọi lại. Refresh thất bại → `onSessionExpired` → `AuthSession` đưa về trang đăng nhập.
+- Token lưu ở `tokenStore`: "Ghi nhớ 30 ngày" → localStorage, không → sessionStorage. Hạn thật của phiên do backend quyết định.
+- Lỗi backend có dạng `{ code, message, errors? }`. Repository dùng `translateApiError()` đổi `code` sang lỗi của feature (`INVALID_CREDENTIALS` → `InvalidCredentialsError`…) và `errors` sang `ValidationError` (lỗi dưới từng ô nhập), nên ViewModel giữ nguyên `instanceof` như cũ.
+- Model của màn dân cư giữ mọi trường dạng chuỗi (form dùng chung); repository đổi sang số / tên trường của API (`owner` ↔ `ownerName`).
+- Quên mật khẩu: backend không cho biết email có tồn tại không, nên màn hình luôn sang bước nhập OTP.
 
-| Email               | Mật khẩu    | Vai trò        | Trạng thái |
-| ------------------- | ----------- | -------------- | ---------- |
-| admin@bluemoon.vn   | Admin@123   | Quản trị viên  | Hoạt động  |
-| quanly@bluemoon.vn  | Manager@123 | Quản lý dân cư | Hoạt động  |
-| ketoan@bluemoon.vn  | Ketoan@123  | Kế toán        | Hoạt động  |
-| levancu@bluemoon.vn | Levancu@123 | Kế toán        | Đã khoá    |
+Chuyển nốt một feature sang API: viết `Api<Tên>Repository implements <Tên>Repository`, đổi một dòng trong `<feature>.container.ts`, xoá mock tương ứng.
 
-- OTP quên mật khẩu: `123456`.
-- Dữ liệu lưu ở localStorage key `bluemoon.mock-db.accounts`. Xoá key này để về dữ liệu mẫu ban đầu.
+## Tài khoản mẫu
+
+Tạo bằng `npm run db:seed` ở backend: `admin@bluemoon.vn` / `Admin@123`, `quanly@bluemoon.vn` / `Manager@123`, `ketoan@bluemoon.vn` / `Ketoan@123`, `levancu@bluemoon.vn` (đã khoá). OTP quên mật khẩu in ra log của backend.
 
 ## Dữ liệu mock V1
 
-- Dân cư lưu tại `bluemoon.mock-db.residence`, tự nạp căn hộ, hộ khẩu, nhân khẩu và đăng ký cư trú mẫu khi chưa có dữ liệu.
+- Dân cư (trừ căn hộ) lưu tại `bluemoon.mock-db.residence`, tự nạp hộ khẩu, nhân khẩu và đăng ký cư trú mẫu khi chưa có dữ liệu. Hộ khẩu mẫu được nối với căn hộ thật (API) theo **mã căn**, nên cần seed backend có các căn 0601, 0802….
 - Thu phí lưu tại `bluemoon.mock-db.billing.v2`. Dữ liệu ban đầu gồm phí dịch vụ, phí quản lý, đóng góp tự nguyện và một số lượt thanh toán mẫu (có một giao dịch đã huỷ).
 - Khi lập đợt, **mỗi căn hộ** được ghi một dòng phải thu (kể cả căn chưa có hộ khẩu, vì chủ sở hữu vẫn phải đóng phí theo m²). Đơn giá tính theo m² và làm tròn đến đồng. Đóng góp tự nguyện có mức gợi ý và cho phép nộp theo số tiền thực tế.
 - Diện tích, mã hộ khẩu và chủ sở hữu được chụp tại lúc lập đợt. Căn hộ thêm sau đó được đưa vào đợt bằng thao tác "Bổ sung căn hộ mới".

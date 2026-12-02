@@ -9,7 +9,6 @@ import { assertValidProfile } from "../models/account.validation";
 /** Xem / sửa thông tin cá nhân của người đang đăng nhập. */
 export const useProfileViewModel = () => {
     const { user, updateUser } = useAuthSession();
-    const userId = user!.id; // màn này nằm sau RequireAuth nên luôn có user
 
     const [profile, setProfile] = useState<Profile>();
     const [loadError, setLoadError] = useState<string>();
@@ -28,18 +27,18 @@ export const useProfileViewModel = () => {
     useEffect(() => {
         let cancelled = false;
         accountRepository
-            .getProfile(userId)
+            .getProfile()
             .then((p) => !cancelled && fillForm(p))
             .catch((error) => !cancelled && setLoadError(getErrorMessage(error)));
         return () => {
             cancelled = true;
         };
-    }, [userId, fillForm]);
+    }, [fillForm]);
 
     const retry = async () => {
         setLoadError(undefined);
         try {
-            fillForm(await accountRepository.getProfile(userId));
+            fillForm(await accountRepository.getProfile());
         } catch (error) {
             setLoadError(getErrorMessage(error));
         }
@@ -77,8 +76,9 @@ export const useProfileViewModel = () => {
             try {
                 const input = { name, phone };
                 assertValidProfile(input);
-                const saved = await accountRepository.updateProfile(userId, input);
+                const saved = await accountRepository.updateProfile(input);
                 fillForm(saved);
+                // màn này nằm sau RequireAuth nên luôn có user
                 updateUser({ ...user!, name: saved.name });
                 toast.add({ type: "success", title: "Đã lưu thông tin cá nhân" });
             } catch (error) {
