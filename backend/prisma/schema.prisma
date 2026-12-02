@@ -1,7 +1,5 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
-// Get a free hosted Postgres database in seconds: `npx create-db`
+// BlueMoon — schema v1.0: tài khoản BQT, xác thực, căn hộ.
+// Quy ước: model PascalCase số ít, bảng/cột snake_case (bảng số nhiều) qua @@map/@map.
 
 generator client {
   provider = "prisma-client"
@@ -10,4 +8,115 @@ generator client {
 
 datasource db {
   provider = "postgresql"
+}
+
+/* ---------- Tài khoản & xác thực ---------- */
+
+enum UserRole {
+  admin
+  manager
+  accountant
+
+  @@map("user_role")
+}
+
+enum UserStatus {
+  active
+  locked
+
+  @@map("user_status")
+}
+
+model User {
+  id           String     @id @default(uuid()) @db.Uuid
+  name         String     @db.VarChar(100)
+  email        String     @unique @db.VarChar(254)
+  phone        String?    @db.VarChar(20)
+  passwordHash String     @map("password_hash")
+  role         UserRole
+  status       UserStatus @default(active)
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  refreshTokens         RefreshToken[]
+  passwordResetRequests PasswordResetRequest[]
+
+  @@index([role, status])
+  @@map("users")
+}
+
+/// Refresh token của TokenService (@nestjs/authentication). `id` là SHA-256 của token, không lưu token gốc.
+model RefreshToken {
+  id              String    @id
+  familyId        String    @map("family_id")
+  userId          String    @map("user_id") @db.Uuid
+  createdAt       DateTime  @map("created_at") @db.Timestamptz(3)
+  expiresAt       DateTime  @map("expires_at") @db.Timestamptz(3)
+  familyExpiresAt DateTime  @map("family_expires_at") @db.Timestamptz(3)
+  usedAt          DateTime? @map("used_at") @db.Timestamptz(3)
+  claims          Json?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([familyId])
+  @@index([userId])
+  @@index([familyExpiresAt])
+  @@map("refresh_tokens")
+}
+
+/// Family bị thu hồi (đăng xuất, phát hiện token bị dùng lại, đặt lại mật khẩu…).
+/// Bảng riêng để thu hồi cả những token của family được lưu *sau* thời điểm thu hồi.
+model RevokedRefreshTokenFamily {
+  familyId  String   @id @map("family_id")
+  revokedAt DateTime @default(now()) @map("revoked_at") @db.Timestamptz(3)
+  /// Hết hạn của family; quá mốc này bản ghi được dọn đi.
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+
+  @@index([expiresAt])
+  @@map("revoked_refresh_token_families")
+}
+
+/// Một lượt quên mật khẩu: OTP gửi qua email → reset token dùng một lần.
+model PasswordResetRequest {
+  id                  String    @id @default(uuid()) @db.Uuid
+  userId              String    @map("user_id") @db.Uuid
+  otpHash             String    @map("otp_hash")
+  attempts            Int       @default(0)
+  expiresAt           DateTime  @map("expires_at") @db.Timestamptz(3)
+  resetTokenHash      String?   @unique @map("reset_token_hash")
+  resetTokenExpiresAt DateTime? @map("reset_token_expires_at") @db.Timestamptz(3)
+  usedAt              DateTime? @map("used_at") @db.Timestamptz(3)
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("password_reset_requests")
+}
+
+/* ---------- Căn hộ ---------- */
+
+enum ApartmentStatus {
+  occupied
+  rented
+  vacant
+
+  @@map("apartment_status")
+}
+
+model Apartment {
+  id         String          @id @default(uuid()) @db.Uuid
+  code       String          @unique @db.VarChar(20)
+  floor      Int
+  /// m², dùng để tính phí theo diện tích nên dùng Decimal, không dùng float.
+  area       Decimal         @db.Decimal(8, 2)
+  ownerName  String?         @map("owner_name") @db.VarChar(100)
+  ownerPhone String?         @map("owner_phone") @db.VarChar(20)
+  status     ApartmentStatus @default(vacant)
+  createdAt  DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([floor])
+  @@index([status])
+  @@map("apartments")
 }

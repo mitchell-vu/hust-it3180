@@ -1,0 +1,36 @@
+/**
+ * Mã lỗi nghiệp vụ trả về trong body (`code`). Frontend map theo mã này
+ * sang các lớp lỗi của nó (InvalidCredentialsError, AccountLockedError…), không parse `message`.
+ */
+export const ErrorCode = {
+  // Chung
+  VALIDATION_FAILED: 'VALIDATION_FAILED',
+  UNAUTHENTICATED: 'UNAUTHENTICATED',
+  FORBIDDEN: 'FORBIDDEN',
+  NOT_FOUND: 'NOT_FOUND',
+  TOO_MANY_REQUESTS: 'TOO_MANY_REQUESTS',
+  INTERNAL_ERROR: 'INTERNAL_ERROR',
+
+  // Auth
+  INVALID_CREDENTIALS: 'INVALID_CREDENTIALS',
+  ACCOUNT_LOCKED: 'ACCOUNT_LOCKED',
+  INVALID_REFRESH_TOKEN: 'INVALID_REFRESH_TOKEN',
+  ACCOUNT_NOT_FOUND: 'ACCOUNT_NOT_FOUND',
+  INVALID_OTP: 'INVALID_OTP',
+  RESET_SESSION_EXPIRED: 'RESET_SESSION_EXPIRED',
+
+  // Account (/me)
+  WRONG_CURRENT_PASSWORD: 'WRONG_CURRENT_PASSWORD',
+
+  // Users
+  USER_NOT_FOUND: 'USER_NOT_FOUND',
+  EMAIL_ALREADY_EXISTS: 'EMAIL_ALREADY_EXISTS',
+  LAST_ADMIN: 'LAST_ADMIN',
+  CANNOT_MODIFY_SELF: 'CANNOT_MODIFY_SELF',
+
+  // Apartments
+  APARTMENT_NOT_FOUND: 'APARTMENT_NOT_FOUND',
+  APARTMENT_CODE_TAKEN: 'APARTMENT_CODE_TAKEN',
+} as const;
+
+export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];
