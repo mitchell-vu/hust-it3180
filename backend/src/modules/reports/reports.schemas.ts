@@ -28,6 +28,8 @@ export const reportTotalsSchema = z.object({
 });
 
 export const feeReportSchema = z.object({
+  /** Mọi kỳ đã có đợt thu (không theo bộ lọc), mới nhất trước: để dựng ô chọn kỳ. */
+  periods: z.array(z.string()),
   totals: reportTotalsSchema,
   items: z.array(ledgerSummarySchema.extend({ fee: feeBaseSchema })),
 });

@@ -50,7 +50,9 @@ src/
    ├─ households/          # hộ khẩu
    ├─ residents/           # nhân khẩu
    ├─ stays/               # tạm trú / tạm vắng
-   └─ residence-changes/   # lịch sử thay đổi hồ sơ dân cư
+   ├─ residence-changes/   # lịch sử thay đổi hồ sơ dân cư
+   ├─ fees/                # khoản thu, đợt thu, thu tiền, huỷ giao dịch (+ fee-ledger.ts: tính sổ thu)
+   └─ reports/             # thống kê thu phí (chỉ đọc)
 ```
 
 Mỗi feature module có cùng khuôn:
@@ -130,6 +132,29 @@ Mỗi feature module có cùng khuôn:
 | PATCH  | `/stays/:id`                         | `residents.manage`                                          |
 | DELETE | `/stays/:id`                         | `residents.manage`                                          |
 | GET    | `/residence-changes?kind=&recordId=` | `residents.manage` — lịch sử một hồ sơ                      |
+
+| GET | `/fees?type=&period=&search=` | `fees.manage` — đợt thu kèm số liệu tổng hợp |
+| GET | `/fees/:id` | `fees.manage` — số liệu từng căn + giao dịch |
+| POST | `/fees` | `fees.manage` — lập đợt (ghi số phải thu cho mọi căn) |
+| PATCH | `/fees/:id` | `fees.manage` |
+| DELETE | `/fees/:id` | `fees.manage` — 409 nếu đã có giao dịch |
+| POST | `/fees/:id/charges/sync` | `fees.manage` — bổ sung căn hộ mới |
+| POST | `/fees/:id/payments` | `fees.manage` — ghi nhận một lần nộp |
+| POST | `/fees/:id/payments/:paymentId/void` | `fees.manage` — huỷ giao dịch kèm lý do |
+| GET | `/reports/fees?period=&type=` | `reports.view` — tổng hợp theo khoản thu |
+| GET | `/reports/debts?period=&type=` | `reports.view` — công nợ, quá hạn lên đầu |
+| GET | `/reports/apartments` | `reports.view` — các căn có khoản phải thu |
+| GET | `/reports/apartments/:apartmentId?period=&type=` | `reports.view` — bảng kê một căn |
+
+### Quy tắc thu phí
+
+- Lập đợt: ghi một dòng phải thu cho **mọi** căn hộ, chụp lại mã căn, hộ khẩu, chủ sở hữu, diện tích. Phí bắt buộc = m² × đơn giá, làm tròn đến đồng; đóng góp tự nguyện = 0 (chỉ có mức gợi ý).
+- Đơn giá phí dịch vụ 2.500–16.500 đ/m², phí quản lý từ 7.000 đ/m². Mỗi loại phí bắt buộc chỉ một đợt mỗi kỳ (khoá advisory theo loại + kỳ nên hai người lập cùng lúc cũng không trùng). Hạn nộp không trước ngày đầu kỳ.
+- Đợt đã có giao dịch (kể cả đã huỷ): chỉ sửa được tên, hạn nộp, mô tả; không xoá được. Đổi đơn giá / loại khi chưa có giao dịch thì tính lại số phải thu.
+- Thu tiền: phí bắt buộc không được vượt số còn phải thu (khoá dòng phải thu khi kiểm tra); đóng góp nộp bao nhiêu cũng được. Huỷ giao dịch phải có lý do, giao dịch giữ lại và không còn tính vào số đã thu.
+- Quá hạn: phí bắt buộc chưa nộp đủ sau hạn nộp (theo ngày giờ Việt Nam). Đóng góp không bao giờ quá hạn.
+- Màn thu phí và thống kê dùng chung một hàm tính sổ thu (`src/modules/fees/fee-ledger.ts`) nên số liệu luôn khớp nhau.
+- Căn hộ đã có khoản phải thu thì không xoá được (409 `APARTMENT_IN_USE`).
 
 ### Quy tắc của cụm dân cư
 

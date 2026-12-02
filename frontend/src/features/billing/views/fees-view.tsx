@@ -11,7 +11,7 @@ import { ButtonUtility } from "@/components/untitledui/base/buttons/button-utili
 import { Dropdown } from "@/components/untitledui/base/dropdown/dropdown";
 import { Input } from "@/components/untitledui/base/input/input";
 import { TextArea } from "@/components/untitledui/base/textarea/textarea";
-import { FEE_TYPES, type Fee, type FeeType, formatDate, formatMoney, formatPeriod } from "../models/billing.model";
+import { FEE_TYPES, type FeeSummary, type FeeType, formatDate, formatMoney, formatPeriod } from "../models/billing.model";
 import { useFeesViewModel } from "../viewmodels/use-fees-view-model";
 import { BillingDateField, BillingPeriodField } from "./billing-fields";
 import { BillingSelect } from "./billing-select";
@@ -20,14 +20,11 @@ import { BillingTable } from "./billing-table";
 const types = Object.entries(FEE_TYPES).map(([id, label]) => ({ id, label }));
 const columns = ["Tên khoản thu", "Loại khoản thu", "Kỳ thu", "Hạn nộp", "Đơn giá / mức gợi ý", "Số căn", ""];
 
-const FeeActions = ({ fee, edit, sync, remove }: { fee: Fee; edit: () => void; sync: () => void; remove: () => void }) => (
+const FeeActions = ({ fee, edit, sync, remove }: { fee: FeeSummary; edit: () => void; sync: () => void; remove: () => void }) => (
     <Dropdown.Root>
         <ButtonUtility size="xs" color="tertiary" icon={DotsVertical} tooltip="Thao tác" aria-label={`Thao tác với ${fee.name}`} />
         <Dropdown.Popover className="w-min">
-            <Dropdown.Menu
-                disabledKeys={fee.payments.length ? ["remove"] : []}
-                onAction={(key) => (key === "edit" ? edit() : key === "sync" ? sync() : remove())}
-            >
+            <Dropdown.Menu disabledKeys={fee.paymentCount ? ["remove"] : []} onAction={(key) => (key === "edit" ? edit() : key === "sync" ? sync() : remove())}>
                 <Dropdown.Item id="edit" icon={Pencil01}>
                     <span className="whitespace-nowrap">Sửa khoản thu</span>
                 </Dropdown.Item>
@@ -46,7 +43,7 @@ const FeeActions = ({ fee, edit, sync, remove }: { fee: Fee; edit: () => void; s
 export const FeesView = () => {
     const vm = useFeesViewModel();
     const { draft, modal, busy, errors } = vm;
-    const locked = busy || !!modal?.fee?.payments.length;
+    const locked = busy || !!modal?.fee?.paymentCount;
 
     return (
         <PageContainer>
@@ -115,7 +112,7 @@ export const FeesView = () => {
                                 formatPeriod(fee.period),
                                 formatDate(fee.dueDate),
                                 formatMoney(fee.rate) + (fee.type === "contribution" ? "" : "/m²"),
-                                fee.charges.length,
+                                fee.chargeCount,
                                 <FeeActions
                                     fee={fee}
                                     edit={() => vm.open("edit", fee)}
@@ -138,7 +135,7 @@ export const FeesView = () => {
                     title={modal.fee ? "Sửa khoản thu" : "Tạo khoản thu"}
                     onSubmit={vm.saveDraft}
                     description={
-                        modal.fee?.payments.length
+                        modal.fee?.paymentCount
                             ? "Đợt đã phát sinh thanh toán. Bạn có thể cập nhật tên, hạn nộp và mô tả."
                             : "Số phải thu được lập cho mọi căn hộ theo diện tích; đóng góp tự nguyện không bắt buộc."
                     }

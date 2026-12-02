@@ -1,63 +1,73 @@
-import { FEE_TYPES, type Fee, type FeeRow, formatDate, formatMoney, formatPeriod, getFeeRows, getRowStatus, summarizeFee, todayIso } from "./billing.model";
+import {
+    FEE_TYPES,
+    type FeeBase,
+    type FeeRow,
+    type FeeTotals,
+    type FeeType,
+    type Payment,
+    formatDate,
+    formatMoney,
+    formatPeriod,
+    getRowStatus,
+} from "./billing.model";
 
-/** Một dòng của bảng tổng hợp theo khoản thu. */
-export const getFeeSummaries = (fees: Fee[], today = todayIso()) => fees.map((fee) => ({ fee, ...summarizeFee(fee, today) }));
-
-/** Tổng cộng các khoản đã lọc. Đóng góp tự nguyện không có số phải thu nên chỉ cộng vào "đã thu". */
-export const getReportTotals = (fees: Fee[], today = todayIso()) =>
-    getFeeSummaries(fees, today).reduce(
-        (total, item) => ({
-            due: total.due + item.due,
-            paid: total.paid + item.paid,
-            remaining: total.remaining + item.remaining,
-            overdue: total.overdue + item.overdue,
-            contributed: total.contributed + (item.fee.type === "contribution" ? item.paid : 0),
-        }),
-        { due: 0, paid: 0, remaining: 0, overdue: 0, contributed: 0 },
-    );
-
-export interface DebtRow extends FeeRow {
-    fee: Fee;
+/** Bộ lọc của màn thống kê. */
+export interface ReportFilter {
+    /** `yyyy-mm`, bỏ trống = mọi kỳ. */
+    period?: string;
+    type?: FeeType;
 }
 
-/** Các căn còn nợ phí bắt buộc, quá hạn lên đầu rồi đến hạn nộp sớm hơn. */
-export const getDebts = (fees: Fee[], today = todayIso()): DebtRow[] =>
-    fees
-        .filter((fee) => fee.type !== "contribution")
-        .flatMap((fee) => getFeeRows(fee, today).flatMap((row) => (row.remaining > 0 ? [{ ...row, fee }] : [])))
-        .sort((a, b) => Number(b.overdue) - Number(a.overdue) || a.fee.dueDate.localeCompare(b.fee.dueDate) || a.apartmentCode.localeCompare(b.apartmentCode));
+export interface ReportTotals {
+    /** Chỉ tính phí bắt buộc. */
+    due: number;
+    paid: number;
+    remaining: number;
+    overdue: number;
+    /** Tổng tiền đóng góp tự nguyện đã thu. */
+    contributed: number;
+}
 
-/** Bảng kê mọi khoản của một căn hộ (hoá đơn chi tiết theo hộ). */
-export const getApartmentStatement = (fees: Fee[], apartmentId: string, today = todayIso()) =>
-    fees.flatMap((fee) => {
-        const row = getFeeRows(fee, today).find((item) => item.apartmentId === apartmentId);
-        if (!row) return [];
-        return [{ ...row, fee, payments: fee.payments.filter((payment) => payment.apartmentId === apartmentId) }];
-    });
-export type StatementRow = ReturnType<typeof getApartmentStatement>[number];
+/** Một dòng của bảng tổng hợp theo khoản thu. */
+export interface FeeSummaryRow extends FeeTotals {
+    fee: FeeBase;
+}
 
-export const getApartments = (fees: Fee[]) => {
-    const apartments = new Map<string, { id: string; label: string }>();
-    for (const fee of fees) {
-        for (const charge of fee.charges) {
-            if (!apartments.has(charge.apartmentId)) {
-                apartments.set(charge.apartmentId, {
-                    id: charge.apartmentId,
-                    label: charge.apartmentCode + (charge.householdCode ? ` · ${charge.householdCode}` : "") + (charge.owner ? ` · ${charge.owner}` : ""),
-                });
-            }
-        }
-    }
-    return [...apartments.values()].sort((a, b) => a.label.localeCompare(b.label));
-};
+export interface FeeReport {
+    /** Mọi kỳ đã có đợt thu (không theo bộ lọc), mới nhất trước. */
+    periods: string[];
+    totals: ReportTotals;
+    items: FeeSummaryRow[];
+}
+
+/** Một căn còn nợ phí bắt buộc trong một đợt. */
+export interface DebtRow extends FeeRow {
+    fee: FeeBase;
+}
+
+/** Một dòng trong bảng kê của một căn hộ. */
+export interface StatementRow extends FeeRow {
+    fee: FeeBase;
+    payments: Payment[];
+}
+
+export interface Statement {
+    totals: { due: number; paid: number; remaining: number };
+    items: StatementRow[];
+}
+
+export interface ReportApartment {
+    id: string;
+    label: string;
+}
 
 /* ------------------------------ Dữ liệu xuất CSV ------------------------------ */
 
 const money = (amount: number) => String(amount);
 
-export const feeSummaryCsv = (fees: Fee[], today = todayIso()) => [
+export const feeSummaryCsv = (rows: FeeSummaryRow[]) => [
     ["Khoản thu", "Loại", "Kỳ thu", "Hạn nộp", "Phải thu (đ)", "Đã thu (đ)", "Còn lại (đ)", "Căn đã nộp đủ / đã đóng góp", "Tổng số căn", "Căn quá hạn"],
-    ...getFeeSummaries(fees, today).map(({ fee, due, paid, remaining, completed, count, overdue }) => [
+    ...rows.map(({ fee, due, paid, remaining, completed, count, overdue }) => [
         fee.name,
         FEE_TYPES[fee.type],
         formatPeriod(fee.period),
@@ -71,9 +81,9 @@ export const feeSummaryCsv = (fees: Fee[], today = todayIso()) => [
     ]),
 ];
 
-export const debtsCsv = (fees: Fee[], today = todayIso()) => [
+export const debtsCsv = (rows: DebtRow[]) => [
     ["Căn hộ", "Hộ khẩu", "Chủ sở hữu", "Khoản thu", "Kỳ thu", "Hạn nộp", "Phải thu (đ)", "Đã thu (đ)", "Còn nợ (đ)", "Trạng thái"],
-    ...getDebts(fees, today).map((row) => [
+    ...rows.map((row) => [
         row.apartmentCode,
         row.householdCode,
         row.owner,

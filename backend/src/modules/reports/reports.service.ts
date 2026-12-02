@@ -54,7 +54,12 @@ export class ReportsService {
       },
       { due: 0, paid: 0, remaining: 0, overdue: 0, contributed: 0 },
     );
-    return { totals, items };
+    const periods = await this.prisma.fee.findMany({
+      distinct: ['period'],
+      select: { period: true },
+      orderBy: { period: 'desc' },
+    });
+    return { periods: periods.map((row) => row.period), totals, items };
   }
 
   /** Các căn còn nợ phí bắt buộc: quá hạn lên đầu, rồi hạn nộp sớm hơn, rồi mã căn. */

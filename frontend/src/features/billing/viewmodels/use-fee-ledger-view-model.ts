@@ -1,6 +1,10 @@
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { getErrorMessage } from "@/core/errors";
 import { usePagination } from "@/core/use-pagination";
-import { type FeeRow, type Payment, type PaymentDraft, getFeeRows } from "../models/billing.model";
+import { billingRepository } from "../billing.container";
+import { billingKeys } from "../billing.queries";
+import { type FeeRow, type Payment, type PaymentDraft, validatePayment } from "../models/billing.model";
 import { useBillingViewModel } from "./use-billing-view-model";
 
 const EMPTY_PAYMENT: PaymentDraft = { amount: "", payer: "", note: "" };
@@ -16,9 +20,16 @@ export const useFeeLedgerViewModel = () => {
     const [reason, setReason] = useState("");
     const [isOpen, setOpen] = useState(false);
 
-    const fee = billing.fees.find((item) => item.id === feeId) ?? billing.fees[0];
+    // Danh sách chỉ có số tổng hợp; số liệu từng căn và giao dịch của đợt đang chọn tải riêng.
+    const selectedId = (billing.fees.find((item) => item.id === feeId) ?? billing.fees[0])?.id;
+    const feeQuery = useQuery({
+        queryKey: billingKeys.fee(selectedId ?? ""),
+        queryFn: () => billingRepository.get(selectedId!),
+        enabled: !!selectedId,
+    });
+    const fee = feeQuery.data;
     const query = search.trim().toLocaleLowerCase("vi");
-    const allRows = fee ? getFeeRows(fee) : [];
+    const allRows = fee?.rows ?? [];
     const rows = allRows.filter((row) => {
         const matches = [row.householdCode, row.apartmentCode, row.owner].some((value) => value.toLocaleLowerCase("vi").includes(query));
         const byStatus = status === "all" || (status === "overdue" ? row.overdue : row.completed === (status === "completed"));
@@ -31,6 +42,13 @@ export const useFeeLedgerViewModel = () => {
 
     return {
         ...billing,
+        loading: billing.loading || (!!selectedId && feeQuery.isPending),
+        error: billing.error ?? (feeQuery.isError && !fee ? getErrorMessage(feeQuery.error) : undefined),
+        retry: () => {
+            billing.retry();
+            void feeQuery.refetch();
+        },
+        feeId: selectedId ?? "",
         fee,
         setFeeId,
         rows,
@@ -86,7 +104,7 @@ export const useFeeLedgerViewModel = () => {
                 }
                 return;
             }
-            if (await billing.collect(fee.id, row.apartmentId, draft)) setOpen(false);
+            if (await billing.collect(fee.id, row.apartmentId, draft, () => validatePayment(fee, row.apartmentId, draft))) setOpen(false);
         },
     };
 };

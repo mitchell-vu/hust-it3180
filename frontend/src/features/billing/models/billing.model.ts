@@ -1,5 +1,4 @@
 import { AppError, ValidationError } from "@/core/errors";
-import type { ResidenceSnapshot } from "@/features/resident-management";
 
 export const FEE_TYPES = {
     service: "Phí dịch vụ",
@@ -19,14 +18,48 @@ export interface FeeDraft {
     description: string;
 }
 
-/** Số phải thu của một căn hộ trong đợt; hộ khẩu và diện tích được chụp lại lúc lập đợt. */
-export interface Charge {
+/** Thông tin chung của một đợt thu. */
+export interface FeeBase {
+    id: string;
+    name: string;
+    type: FeeType;
+    /** Kỳ thu dạng `yyyy-mm`. */
+    period: string;
+    rate: number;
+    dueDate: string;
+    description: string;
+}
+
+/** Tổng hợp số tiền / số căn, backend tính sẵn. */
+export interface FeeTotals {
+    due: number;
+    paid: number;
+    remaining: number;
+    /** Số căn đã nộp đủ (phí bắt buộc) / đã đóng góp. */
+    completed: number;
+    overdue: number;
+    count: number;
+}
+
+/** Một dòng trong danh sách đợt thu. */
+export interface FeeSummary extends FeeBase, FeeTotals {
+    chargeCount: number;
+    /** Kể cả giao dịch đã huỷ: > 0 thì khoá đơn giá / loại / kỳ và không xoá được. */
+    paymentCount: number;
+}
+
+/** Số phải thu / đã thu của một căn trong đợt; hộ khẩu và diện tích được chụp lại lúc lập đợt. */
+export interface FeeRow {
     apartmentId: string;
     apartmentCode: string;
     householdCode: string;
     owner: string;
     area: number;
     due: number;
+    paid: number;
+    remaining: number;
+    completed: boolean;
+    overdue: boolean;
 }
 
 export interface Payment {
@@ -46,15 +79,9 @@ export interface PaymentDraft {
     note: string;
 }
 
-export interface Fee {
-    id: string;
-    name: string;
-    type: FeeType;
-    period: string;
-    rate: number;
-    dueDate: string;
-    description: string;
-    charges: Charge[];
+/** Chi tiết một đợt: số liệu từng căn và các giao dịch. */
+export interface Fee extends FeeSummary {
+    rows: FeeRow[];
     payments: Payment[];
 }
 
@@ -73,34 +100,8 @@ const isCalendarDate = (value: string) => {
     return /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
 };
 
-const computeDue = (type: FeeType, rate: number, area: number, code: string) => {
-    const due = type === "contribution" ? 0 : Math.round(area * rate);
-    if (!Number.isSafeInteger(due) || (type !== "contribution" && due <= 0)) throw new AppError("Số tiền của căn hộ " + code + " không hợp lệ.");
-    return due;
-};
-
-/** Lập danh sách phải thu cho mọi căn hộ (kể cả căn chưa có hộ khẩu: chủ sở hữu vẫn phải đóng phí theo m²). */
-export const createCharges = (type: FeeType, rate: number, data: ResidenceSnapshot, skip: ReadonlySet<string> = new Set()): Charge[] =>
-    data.apartments
-        .filter((apartment) => !skip.has(apartment.id))
-        .map((apartment) => {
-            const area = Number(apartment.area);
-            const household = data.households.find((item) => item.apartmentId === apartment.id);
-            return {
-                apartmentId: apartment.id,
-                apartmentCode: apartment.code,
-                householdCode: household?.code ?? "",
-                owner: apartment.owner,
-                area,
-                due: computeDue(type, rate, area, apartment.code),
-            };
-        });
-
-/** Tính lại số phải thu khi sửa đơn giá / loại của đợt chưa phát sinh thanh toán. */
-export const recalculateCharges = (charges: Charge[], type: FeeType, rate: number) =>
-    charges.map((charge) => ({ ...charge, due: computeDue(type, rate, charge.area, charge.apartmentCode) }));
-
-export const validateFee = (draft: FeeDraft, fees: Fee[], id?: string) => {
+/** Kiểm tra sớm ở client; backend kiểm tra lại (kể cả trùng kỳ khi hai người lập cùng lúc). */
+export const validateFee = (draft: FeeDraft, fees: Pick<FeeBase, "id" | "type" | "period">[], id?: string) => {
     const name = draft.name.trim();
     const description = draft.description.trim();
     const { type, period, dueDate } = draft;
@@ -123,47 +124,17 @@ export const validateFee = (draft: FeeDraft, fees: Fee[], id?: string) => {
     return { name, type, period, rate, dueDate, description };
 };
 
-export const activePayments = (fee: Fee) => fee.payments.filter((payment) => !payment.voided);
-
-export const isOverdue = (fee: Fee, completed: boolean, today = todayIso()) => fee.type !== "contribution" && !completed && today > fee.dueDate;
-
-export const getFeeRows = (fee: Fee, today = todayIso()) => {
-    const paidByApartment = new Map<string, number>();
-    for (const payment of activePayments(fee)) {
-        paidByApartment.set(payment.apartmentId, (paidByApartment.get(payment.apartmentId) ?? 0) + payment.amount);
-    }
-    return fee.charges.map((charge) => {
-        const paid = paidByApartment.get(charge.apartmentId) ?? 0;
-        const completed = fee.type === "contribution" ? paid > 0 : paid >= charge.due;
-        return { ...charge, paid, remaining: Math.max(0, charge.due - paid), completed, overdue: isOverdue(fee, completed, today) };
-    });
-};
-export type FeeRow = ReturnType<typeof getFeeRows>[number];
-
 export type StatusColor = "success" | "warning" | "error" | "gray";
 
-export const getRowStatus = (fee: Pick<Fee, "type">, row: Pick<FeeRow, "completed" | "paid" | "overdue">): { label: string; color: StatusColor } => {
+export const getRowStatus = (fee: Pick<FeeBase, "type">, row: Pick<FeeRow, "completed" | "paid" | "overdue">): { label: string; color: StatusColor } => {
     if (fee.type === "contribution") return row.completed ? { label: "Đã đóng góp", color: "success" } : { label: "Chưa đóng góp", color: "gray" };
     if (row.completed) return { label: "Đã nộp đủ", color: "success" };
     if (row.overdue) return { label: row.paid > 0 ? "Quá hạn · nộp thiếu" : "Quá hạn", color: "error" };
     return row.paid > 0 ? { label: "Nộp một phần", color: "warning" } : { label: "Chưa nộp", color: "gray" };
 };
 
-export const summarizeFee = (fee: Fee, today = todayIso()) =>
-    getFeeRows(fee, today).reduce(
-        (total, row) => ({
-            due: total.due + row.due,
-            paid: total.paid + row.paid,
-            remaining: total.remaining + row.remaining,
-            completed: total.completed + Number(row.completed),
-            overdue: total.overdue + Number(row.overdue),
-            count: total.count + 1,
-        }),
-        { due: 0, paid: 0, remaining: 0, completed: 0, overdue: 0, count: 0 },
-    );
-
 export const validatePayment = (fee: Fee, apartmentId: string, draft: PaymentDraft) => {
-    const row = getFeeRows(fee).find((item) => item.apartmentId === apartmentId);
+    const row = fee.rows.find((item) => item.apartmentId === apartmentId);
     if (!row) throw new AppError("Căn hộ không thuộc đợt thu.");
     const input = draft.amount.trim();
     const payer = draft.payer.trim();
@@ -172,8 +143,7 @@ export const validatePayment = (fee: Fee, apartmentId: string, draft: PaymentDra
     const errors: Partial<Record<keyof PaymentDraft, string>> = {};
     if (!/^\d+$/.test(input) || !Number.isSafeInteger(amount) || amount <= 0) errors.amount = "Nhập số tiền nguyên dương.";
     else if (fee.type !== "contribution" && amount > row.remaining) errors.amount = "Số tiền vượt quá khoản còn phải thu.";
-    else if (!Number.isSafeInteger(row.paid + amount) || !Number.isSafeInteger(summarizeFee(fee).paid + amount))
-        errors.amount = "Số tiền vượt giới hạn cho phép.";
+    else if (amount > 2_000_000_000) errors.amount = "Số tiền vượt giới hạn cho phép.";
     if (!payer) errors.payer = "Nhập tên người nộp.";
     else if (payer.length > 80) errors.payer = "Tên người nộp tối đa 80 ký tự.";
     if (note.length > 200) errors.note = "Ghi chú tối đa 200 ký tự.";

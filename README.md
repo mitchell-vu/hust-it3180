@@ -138,16 +138,15 @@ Sửa `DATABASE_URL` trong `backend/.env` cho khớp (user, mật khẩu, cổng
 
 ## 6. Lỗi hay gặp
 
-| Hiện tượng                                                         | Cách xử lý                                                                                                                                        |
-| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Backend báo `Biến môi trường không hợp lệ ... JWT_SECRET`          | Chưa điền `JWT_SECRET`, hoặc khoá ngắn hơn 32 ký tự. Làm lại bước 2b.                                                                             |
-| Backend báo `DatabaseNotReachable` / `Can't reach database server` | Database chưa chạy: mở Docker Desktop rồi chạy `npm run db:up`.                                                                                   |
-| `db:up` báo cổng 5432 đã bị chiếm                                  | Máy đang có PostgreSQL khác chạy. Tắt nó đi, hoặc đổi `POSTGRES_PORT=5433` **và** cổng trong `DATABASE_URL` thành `5433`.                         |
-| Frontend báo "Không kết nối được máy chủ"                          | Backend chưa chạy, hoặc `VITE_API_URL` trỏ sai địa chỉ.                                                                                           |
-| `npm run dev` báo cổng 5173 đã bị chiếm                            | Đang có một Vite khác chạy, tắt nó đi. Frontend phải chạy đúng cổng 5173 vì backend chỉ cho phép (CORS) origin `http://localhost:5173`.           |
-| Đăng nhập báo "Bạn thao tác quá nhanh"                             | Giới hạn 10 lần đăng nhập mỗi phút. Đợi 1 phút.                                                                                                   |
-| Muốn xoá sạch dữ liệu làm lại từ đầu                               | Trong `backend/`: `npx prisma migrate reset` (**xoá toàn bộ dữ liệu**), rồi `npm run db:seed`.                                                    |
-| Màn thu phí hiện dữ liệu cũ, lệch với căn hộ                       | Thu phí vẫn là dữ liệu giả lưu trong trình duyệt. Mở DevTools → Application → Local Storage, xoá các key `bluemoon.mock-db.*`, rồi tải lại trang. |
+| Hiện tượng                                                         | Cách xử lý                                                                                                                              |
+| ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Backend báo `Biến môi trường không hợp lệ ... JWT_SECRET`          | Chưa điền `JWT_SECRET`, hoặc khoá ngắn hơn 32 ký tự. Làm lại bước 2b.                                                                   |
+| Backend báo `DatabaseNotReachable` / `Can't reach database server` | Database chưa chạy: mở Docker Desktop rồi chạy `npm run db:up`.                                                                         |
+| `db:up` báo cổng 5432 đã bị chiếm                                  | Máy đang có PostgreSQL khác chạy. Tắt nó đi, hoặc đổi `POSTGRES_PORT=5433` **và** cổng trong `DATABASE_URL` thành `5433`.               |
+| Frontend báo "Không kết nối được máy chủ"                          | Backend chưa chạy, hoặc `VITE_API_URL` trỏ sai địa chỉ.                                                                                 |
+| `npm run dev` báo cổng 5173 đã bị chiếm                            | Đang có một Vite khác chạy, tắt nó đi. Frontend phải chạy đúng cổng 5173 vì backend chỉ cho phép (CORS) origin `http://localhost:5173`. |
+| Đăng nhập báo "Bạn thao tác quá nhanh"                             | Giới hạn 10 lần đăng nhập mỗi phút. Đợi 1 phút.                                                                                         |
+| Muốn xoá sạch dữ liệu làm lại từ đầu                               | Trong `backend/`: `npx prisma migrate reset` (**xoá toàn bộ dữ liệu**), rồi `npm run db:seed`.                                          |
 
 ## 7. Lệnh khác
 
@@ -175,4 +174,4 @@ Trong `frontend/`:
 - [`backend/README.md`](backend/README.md): kiến trúc backend, danh sách API, phân quyền, format lỗi.
 - [`frontend/ARCHITECTURE.md`](frontend/ARCHITECTURE.md): kiến trúc frontend (MVVM), cách gọi API, phần nào còn dùng dữ liệu giả.
 
-**Trạng thái v1.0:** đăng nhập, tài khoản, quản trị tài khoản và toàn bộ cụm dân cư (căn hộ, hộ khẩu, nhân khẩu, tạm trú/tạm vắng, lịch sử thay đổi) đã dùng API thật. Thu phí và thống kê vẫn chạy dữ liệu giả trong trình duyệt, chờ backend làm tiếp.
+**Trạng thái v1.0:** mọi màn hình (đăng nhập, tài khoản, quản trị tài khoản, cụm dân cư, thu phí, thống kê) đều dùng API thật; frontend không còn dữ liệu giả.

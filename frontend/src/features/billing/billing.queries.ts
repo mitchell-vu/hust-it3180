@@ -1,0 +1,12 @@
+import type { ReportFilter } from "./models/billing-report.model";
+
+/** Khoá cache TanStack Query của thu phí. Ghi bất kỳ (lập đợt, thu tiền, huỷ…) → invalidate `billingKeys.all`, thống kê cũng tải lại. */
+export const billingKeys = {
+    all: ["billing"] as const,
+    fees: () => [...billingKeys.all, "fees"] as const,
+    fee: (id: string) => [...billingKeys.all, "fee", id] as const,
+    feeReport: (filter: ReportFilter) => [...billingKeys.all, "reports", "fees", filter] as const,
+    debtReport: (filter: ReportFilter) => [...billingKeys.all, "reports", "debts", filter] as const,
+    reportApartments: () => [...billingKeys.all, "reports", "apartments"] as const,
+    statement: (apartmentId: string, filter: ReportFilter) => [...billingKeys.all, "reports", "statement", apartmentId, filter] as const,
+};
