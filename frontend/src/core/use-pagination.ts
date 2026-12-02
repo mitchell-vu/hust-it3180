@@ -12,9 +12,9 @@ export interface Pagination {
 }
 
 /**
- * Phân trang phía client cho các bảng danh sách (dữ liệu mock đã nằm sẵn trong bộ nhớ).
+ * Phân trang phía client cho danh sách đã nằm sẵn trong bộ nhớ (danh sách nhỏ, API không phân trang).
  * Khi số dòng thay đổi (tìm kiếm, lọc, thêm/xoá) thì quay về trang 1.
- * Khi nối backend có phân trang, viewmodel chỉ cần trả `Pagination` từ API thay cho hook này.
+ * Danh sách lớn dùng `useServerPagination`: API chỉ trả đúng trang đang xem.
  */
 export const usePagination = <T>(items: T[], initialPageSize = 10) => {
     const [state, setState] = useState({ page: 1, pageSize: initialPageSize, count: items.length });
@@ -40,4 +40,28 @@ export const usePagination = <T>(items: T[], initialPageSize = 10) => {
     };
 
     return { items: items.slice(start, start + state.pageSize), pagination };
+};
+
+/**
+ * Phân trang phía server: viewmodel giữ trang / cỡ trang để đưa vào query, tổng số trang lấy từ response.
+ * Gọi `reset()` khi đổi điều kiện tìm / lọc để quay về trang 1.
+ */
+export const useServerPagination = (initialPageSize = 10) => {
+    const [state, setState] = useState({ page: 1, pageSize: initialPageSize });
+
+    const toPagination = (result: { total: number; totalPages: number } | undefined): Pagination => {
+        const totalPages = Math.max(1, result?.totalPages ?? 1);
+        // Xoá dòng cuối của trang cuối thì lùi về trang trước (mẫu "adjusting state while rendering" của React).
+        if (result && state.page > totalPages) setState((prev) => ({ ...prev, page: totalPages }));
+        return {
+            page: Math.min(state.page, totalPages),
+            totalPages,
+            pageSize: state.pageSize,
+            totalItems: result?.total ?? 0,
+            setPage: (next) => setState((prev) => ({ ...prev, page: Math.min(Math.max(1, Math.trunc(next) || 1), totalPages) })),
+            setPageSize: (size) => setState({ page: 1, pageSize: size }),
+        };
+    };
+
+    return { page: state.page, pageSize: state.pageSize, reset: () => setState((prev) => ({ ...prev, page: 1 })), toPagination };
 };

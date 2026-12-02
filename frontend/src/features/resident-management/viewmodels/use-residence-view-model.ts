@@ -1,41 +1,25 @@
-import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRef, useState } from "react";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ValidationError, getErrorMessage } from "@/core/errors";
 import { toast } from "@/core/toast";
-import { usePagination } from "@/core/use-pagination";
-import { type ResidenceDefinition, displayField, normalizeSearch, residentDefinition } from "../models/residence-fields";
-import { EMPTY_RESIDENCE, type ResidenceDraft, type ResidenceKind, type ResidenceRecord, type ResidenceSnapshot } from "../models/residence.model";
-import {
-    assertApartmentRemovable,
-    assertHouseholdRemovable,
-    assertResidentRemovable,
-    validateApartment,
-    validateHousehold,
-    validateResident,
-    validateStay,
-    validateVehicle,
-} from "../models/residence.validation";
+import { useDebouncedValue } from "@/core/use-debounced-value";
+import { useServerPagination } from "@/core/use-pagination";
+import { type ResidenceDefinition, displayField, residentDefinition } from "../models/residence-fields";
+import type { ResidenceDraft, ResidenceKind, ResidenceListQuery, ResidenceRecord } from "../models/residence.model";
+import { validateApartment, validateHousehold, validateResident, validateStay, validateVehicle } from "../models/residence.validation";
 import type { ResidenceRepository } from "../repositories/residence.repository";
 import { residenceKeys } from "../residence.queries";
 
-/** Kiểm tra sớm ở client (trùng mã, chủ hộ…) trên dữ liệu đang có; backend kiểm tra lại khi lưu. */
-const validators = {
+/** Kiểm tra sớm ở client (bắt buộc, định dạng); ràng buộc cần dữ liệu khác do backend kiểm tra khi lưu / xoá. */
+const validators: { [K in ResidenceKind]: (draft: ResidenceDraft<K>) => void } = {
     apartments: validateApartment,
     households: validateHousehold,
     residents: validateResident,
     stays: validateStay,
     vehicles: validateVehicle,
 };
-const removalChecks = {
-    apartments: assertApartmentRemovable,
-    households: assertHouseholdRemovable,
-    residents: assertResidentRemovable,
-    stays: undefined,
-    vehicles: undefined,
-};
 
-const validateDraft = <K extends ResidenceKind>(kind: K, draft: ResidenceDraft<K>, id: string | undefined, data: ResidenceSnapshot) =>
-    (validators[kind] as (record: ResidenceRecord<K>, snapshot: ResidenceSnapshot) => void)({ ...draft, id: id ?? "" } as ResidenceRecord<K>, data);
+const validateDraft = <K extends ResidenceKind>(kind: K, draft: ResidenceDraft<K>) => (validators[kind] as (draft: ResidenceDraft<K>) => void)(draft);
 
 interface SaveVariables {
     kind: ResidenceKind;
@@ -43,7 +27,15 @@ interface SaveVariables {
     id?: string;
 }
 
-type Dialog<K extends ResidenceKind> = { type: "edit"; id?: string; draft: ResidenceDraft<K> } | { type: "remove"; record: ResidenceRecord<K> };
+/** Nhãn đang chọn của các ô tra cứu (mã căn, tên chủ hộ…), để hiện ngay khi mở form mà không phải tải lại. */
+export type LookupLabels = Partial<Record<string, string>>;
+
+/** `session` tăng mỗi lần mở hộp thoại để form dựng lại từ đầu (ô tra cứu không giữ chữ gõ của lần trước). */
+type Dialog<K extends ResidenceKind> =
+    | { type: "edit"; session: number; record?: ResidenceRecord<K>; draft: ResidenceDraft<K>; labels: LookupLabels }
+    | { type: "remove"; session: number; record: ResidenceRecord<K> };
+
+type WithoutSession<D> = D extends unknown ? Omit<D, "session"> : never;
 
 const normalizeDraft = <K extends ResidenceKind>(definition: ResidenceDefinition<K>, draft: ResidenceDraft<K>) =>
     Object.fromEntries(
@@ -56,8 +48,18 @@ const normalizeDraft = <K extends ResidenceKind>(definition: ResidenceDefinition
 
 export const useResidenceViewModel = <K extends ResidenceKind>(kind: K, definition: ResidenceDefinition<K>, repository: ResidenceRepository) => {
     const queryClient = useQueryClient();
-    const recordsQuery = useQuery({ queryKey: residenceKeys.records(), queryFn: () => repository.list() });
-    const data = recordsQuery.data ?? EMPTY_RESIDENCE;
+    const [search, setSearchText] = useState("");
+    const paging = useServerPagination();
+    const searchTerm = useDebouncedValue(search.trim());
+    // Trang chỉ gọi đúng API của loại hồ sơ đang xem, một trang mỗi lần; tìm kiếm và phân trang do backend làm.
+    const listQuery: ResidenceListQuery = { search: searchTerm, page: paging.page, pageSize: paging.pageSize };
+    const recordsQuery = useQuery({
+        queryKey: residenceKeys.list(kind, listQuery),
+        queryFn: () => repository.list(kind, listQuery),
+        // Giữ trang đang xem trong lúc tải trang / kết quả tìm kiếm mới, tránh bảng nháy về skeleton.
+        placeholderData: keepPreviousData,
+    });
+    const pagination = paging.toPagination(recordsQuery.data);
 
     // Ghi xong thì tải lại cả cụm dân cư (danh sách, mã căn / chủ hộ hiển thị, lịch sử) trước khi đóng hộp thoại.
     const invalidate = () => queryClient.invalidateQueries({ queryKey: residenceKeys.all });
@@ -70,7 +72,7 @@ export const useResidenceViewModel = <K extends ResidenceKind>(kind: K, definiti
         onSuccess: invalidate,
     });
 
-    const [search, setSearch] = useState("");
+    const sessionRef = useRef(0);
     const [dialog, setDialog] = useState<Dialog<K> | null>(null);
     const [isDialogOpen, setIsDialogOpen] = useState(false);
     const [errors, setErrors] = useState<Partial<Record<string, string>>>({});
@@ -84,15 +86,8 @@ export const useResidenceViewModel = <K extends ResidenceKind>(kind: K, definiti
         error: recordsQuery.isError && !recordsQuery.data ? getErrorMessage(recordsQuery.error) : undefined,
     };
 
-    const query = normalizeSearch(search);
-    const records = (data[kind] as ResidenceRecord<K>[]).filter((record) =>
-        definition.fields.some((field) => normalizeSearch(displayField(field, record, data)).includes(query)),
-    );
-
-    const page = usePagination(records);
-
-    const openDialog = (next: Dialog<K>) => {
-        setDialog(next);
+    const openDialog = (next: WithoutSession<Dialog<K>>) => {
+        setDialog({ ...next, session: ++sessionRef.current } as Dialog<K>);
         setIsDialogOpen(true);
     };
 
@@ -105,7 +100,10 @@ export const useResidenceViewModel = <K extends ResidenceKind>(kind: K, definiti
         setIsMemberOpen(false);
         openDialog({
             type: "edit",
-            id: record?.id,
+            record,
+            labels: record
+                ? Object.fromEntries(definition.fields.filter((field) => field.lookup).map((field) => [field.key, displayField(field, record)]))
+                : {},
             draft: record
                 ? (Object.fromEntries(
                       definition.fields.map(({ key, toInput }) => {
@@ -135,9 +133,9 @@ export const useResidenceViewModel = <K extends ResidenceKind>(kind: K, definiti
     };
 
     const startMember = () => {
-        if (kind !== "households" || dialog?.type !== "edit" || !dialog.id) return;
+        if (kind !== "households" || dialog?.type !== "edit" || !dialog.record) return;
         setMemberErrors({});
-        setMemberDraft({ ...residentDefinition.empty, householdId: dialog.id });
+        setMemberDraft({ ...residentDefinition.empty, householdId: dialog.record.id });
         setIsMemberOpen(true);
     };
 
@@ -145,7 +143,7 @@ export const useResidenceViewModel = <K extends ResidenceKind>(kind: K, definiti
         if (!isDialogOpen || !isMemberOpen || busy || !memberDraft) return;
         try {
             const draft = normalizeDraft(residentDefinition, memberDraft);
-            validateDraft("residents", draft, undefined, data);
+            validateDraft("residents", draft);
             await saveMutation.mutateAsync({ kind: "residents", draft });
             setIsMemberOpen(false);
             toast.add({ type: "success", title: "Đã thêm thành viên vào hộ" });
@@ -160,8 +158,8 @@ export const useResidenceViewModel = <K extends ResidenceKind>(kind: K, definiti
     };
 
     return {
-        data,
         memberDraft,
+        memberLabels: dialog?.type === "edit" && dialog.record ? { householdId: definition.name(dialog.record) } : {},
         isMemberOpen,
         saveMember,
         memberErrors,
@@ -172,15 +170,19 @@ export const useResidenceViewModel = <K extends ResidenceKind>(kind: K, definiti
             setMemberErrors((current) => ({ ...current, [field]: undefined }));
         },
         search,
-        setSearch,
+        setSearch: (value: string) => {
+            setSearchText(value);
+            paging.reset();
+        },
         dialog,
         isDialogOpen,
         errors,
         busy,
         load,
-        records,
-        pageRecords: page.items,
-        pagination: page.pagination,
+        total: recordsQuery.data?.total ?? 0,
+        records: recordsQuery.data?.items ?? [],
+        isFetching: recordsQuery.isFetching,
+        pagination,
         retry: () => void recordsQuery.refetch(),
         openEdit,
         openRemove: (record: ResidenceRecord<K>) => openDialog({ type: "remove", record }),
@@ -189,18 +191,18 @@ export const useResidenceViewModel = <K extends ResidenceKind>(kind: K, definiti
         save: () => {
             if (dialog?.type !== "edit") return;
             if (isMemberOpen) return;
-            const { id } = dialog;
+            const id = dialog.record?.id;
             const draft = normalizeDraft(definition, dialog.draft);
             return commit(async () => {
-                validateDraft(kind, draft, id, data);
+                validateDraft(kind, draft);
                 await saveMutation.mutateAsync({ kind, draft, id });
             }, `Đã lưu ${definition.singular}`);
         },
         remove: () => {
             if (dialog?.type !== "remove") return;
             const { id } = dialog.record;
+            // Còn liên kết (căn có hộ khẩu, hộ có nhân khẩu…) thì backend từ chối kèm lý do, hiện bằng toast.
             return commit(async () => {
-                removalChecks[kind]?.(id, data);
                 await removeMutation.mutateAsync({ kind, id });
             }, `Đã xóa ${definition.singular}`);
         },

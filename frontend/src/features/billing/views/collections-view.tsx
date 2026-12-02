@@ -9,7 +9,9 @@ import { TableCard } from "@/components/untitledui/application/table/table";
 import { BadgeWithDot } from "@/components/untitledui/base/badges/badges";
 import { Button } from "@/components/untitledui/base/buttons/button";
 import { Input } from "@/components/untitledui/base/input/input";
-import { type Fee, describeVehicles, formatDate, formatMoney, formatPeriod, getRowStatus, isUtility } from "../models/billing.model";
+import { ComboBox } from "@/components/untitledui/base/select/combobox";
+import { Select } from "@/components/untitledui/base/select/select";
+import { type Fee, describeVehicles, formatDate, formatMoney, getRowStatus, isUtility } from "../models/billing.model";
 import { useFeeLedgerViewModel } from "../viewmodels/use-fee-ledger-view-model";
 import { BillingSelect } from "./billing-select";
 import { BillingTable } from "./billing-table";
@@ -61,13 +63,19 @@ export const CollectionsView = () => {
             ) : (
                 <>
                     <div className="grid gap-3 md:grid-cols-3">
-                        <BillingSelect
+                        <ComboBox
                             label="Khoản thu"
-                            disabled={!vm.fees.length}
-                            value={vm.feeId}
-                            onChange={vm.setFeeId}
-                            items={vm.fees.map((item) => ({ id: item.id, label: `${item.name} · ${formatPeriod(item.period)}` }))}
-                        />
+                            shortcut={false}
+                            placeholder={vm.feeOptionsLoading ? "Đang tải…" : "Gõ để tìm khoản thu…"}
+                            isDisabled={!vm.hasFees}
+                            items={vm.feeOptions}
+                            selectedKey={vm.feeId || null}
+                            inputValue={vm.feeInput}
+                            onInputChange={vm.setFeeInput}
+                            onSelectionChange={(key) => key != null && vm.selectFee(String(key))}
+                        >
+                            {(item) => <Select.Item id={item.id}>{item.label}</Select.Item>}
+                        </ComboBox>
                         <Input label="Tìm căn hộ, hộ khẩu, chủ sở hữu" icon={SearchLg} value={vm.search} onChange={vm.setSearch} />
                         <BillingSelect label="Trạng thái" items={statuses} value={vm.status} onChange={vm.setStatus} />
                     </div>

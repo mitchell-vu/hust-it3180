@@ -1,13 +1,16 @@
 import { Input } from "@/components/untitledui/base/input/input";
 import { Select } from "@/components/untitledui/base/select/select";
 import type { ResidenceDefinition, ResidenceField } from "../models/residence-fields";
-import type { ResidenceDraft, ResidenceKind, ResidenceSnapshot } from "../models/residence.model";
+import type { ResidenceDraft, ResidenceKind } from "../models/residence.model";
+import type { LookupLabels } from "../viewmodels/use-residence-view-model";
 import { ResidenceDateRangeField } from "./residence-date-range-field";
+import { NO_SELECTION, ResidenceLookupField } from "./residence-lookup-field";
 
 interface ResidenceFormProps<K extends ResidenceKind> {
     definition: ResidenceDefinition<K>;
     draft: ResidenceDraft<K>;
-    data: ResidenceSnapshot;
+    /** Nhãn hiện tại của các ô tra cứu (mã căn, tên chủ hộ…). */
+    labels: LookupLabels;
     recordId?: string;
     errors: Partial<Record<string, string>>;
     busy: boolean;
@@ -15,9 +18,7 @@ interface ResidenceFormProps<K extends ResidenceKind> {
     onChange: (field: ResidenceField<K>["key"], value: string) => void;
 }
 
-const NO_SELECTION = "none";
-
-export const ResidenceForm = <K extends ResidenceKind>({ definition, draft, data, recordId, errors, busy, lockedField, onChange }: ResidenceFormProps<K>) => (
+export const ResidenceForm = <K extends ResidenceKind>({ definition, draft, labels, recordId, errors, busy, lockedField, onChange }: ResidenceFormProps<K>) => (
     <div className="grid gap-4 sm:grid-cols-2">
         {definition.fields.map((field) => {
             const range = definition.dateRange;
@@ -38,7 +39,7 @@ export const ResidenceForm = <K extends ResidenceKind>({ definition, draft, data
                     />
                 );
             }
-            const options = field.options?.(data, recordId);
+            const options = field.options?.();
             const value = String(draft[field.key]);
             const hint = errors[field.key];
             const props = {
@@ -48,6 +49,20 @@ export const ResidenceForm = <K extends ResidenceKind>({ definition, draft, data
                 isDisabled: busy || field.key === lockedField,
                 isInvalid: !!hint,
             };
+            if (field.lookup) {
+                return (
+                    <ResidenceLookupField
+                        key={field.key}
+                        {...props}
+                        lookup={field.lookup}
+                        value={value}
+                        selectedLabel={labels[field.key] ?? ""}
+                        recordId={recordId}
+                        hint={hint}
+                        onChange={(next) => onChange(field.key, next)}
+                    />
+                );
+            }
             if (options) {
                 const items = field.required ? options : [{ id: NO_SELECTION, label: "Chưa chỉ định" }, ...options];
                 return (
@@ -58,7 +73,7 @@ export const ResidenceForm = <K extends ResidenceKind>({ definition, draft, data
                         value={value || (field.required ? null : NO_SELECTION)}
                         onChange={(key) => onChange(field.key, key == null || key === NO_SELECTION ? "" : String(key))}
                         placeholder="Chọn…"
-                        hint={hint ?? (field.key === "headId" && !options.length ? "Thêm nhân khẩu vào hộ để chỉ định chủ hộ." : undefined)}
+                        hint={hint}
                     >
                         {(item) => <Select.Item id={item.id}>{item.label}</Select.Item>}
                     </Select>

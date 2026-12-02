@@ -29,6 +29,21 @@ export interface UserListFilter {
   status?: UserStatus;
 }
 
+export interface UserListSort {
+  sortBy: 'createdAt' | 'name';
+  sortOrder: 'asc' | 'desc';
+}
+
+const collator = new Intl.Collator('vi');
+
+/** Tên riêng là từ cuối của họ tên ("Nguyễn Văn An" → "An"). */
+const givenName = (name: string) => name.trim().split(/\s+/).pop() ?? '';
+
+/** So sánh theo tên riêng rồi tới cả họ tên, theo thứ tự chữ cái tiếng Việt. */
+const byVietnameseName = (a: { name: string }, b: { name: string }) =>
+  collator.compare(givenName(a.name), givenName(b.name)) ||
+  collator.compare(a.name, b.name);
+
 export interface CreateUserData {
   name: string;
   email: string;
@@ -89,6 +104,7 @@ export class UsersRepository {
 
   async list(
     filter: UserListFilter,
+    sort: UserListSort,
     pagination: PaginationQuery,
   ): Promise<{ items: AuthUser[]; total: number }> {
     const where: Prisma.UserWhereInput = {
@@ -105,16 +121,45 @@ export class UsersRepository {
         },
       }),
     };
+    if (sort.sortBy === 'name') return this.listByName(where, sort, pagination);
     const [items, total] = await this.prisma.$transaction([
       this.prisma.user.findMany({
         where,
         select: USER_SELECT,
-        orderBy: { createdAt: 'desc' },
+        orderBy: [{ createdAt: sort.sortOrder }, { id: 'asc' }],
         ...toSkipTake(pagination),
       }),
       this.prisma.user.count({ where }),
     ]);
     return { items, total };
+  }
+
+  /**
+   * Postgres không sắp được theo "tên riêng" với thứ tự tiếng Việt, nên chỉ đọc id + tên của các dòng khớp,
+   * sắp bằng `Intl.Collator('vi')`, rồi mới tải đầy đủ đúng trang cần trả về.
+   */
+  private async listByName(
+    where: Prisma.UserWhereInput,
+    sort: UserListSort,
+    pagination: PaginationQuery,
+  ): Promise<{ items: AuthUser[]; total: number }> {
+    const rows = await this.prisma.user.findMany({
+      where,
+      select: { id: true, name: true },
+    });
+    const direction = sort.sortOrder === 'desc' ? -1 : 1;
+    rows.sort((a, b) => byVietnameseName(a, b) * direction);
+    const { skip, take } = toSkipTake(pagination);
+    const ids = rows.slice(skip, skip + take).map((row) => row.id);
+    const users = await this.prisma.user.findMany({
+      where: { id: { in: ids } },
+      select: USER_SELECT,
+    });
+    const byId = new Map(users.map((user) => [user.id, user]));
+    return {
+      items: ids.flatMap((id) => byId.get(id) ?? []),
+      total: rows.length,
+    };
   }
 
   /** @throws Prisma P2002 khi trùng email. */

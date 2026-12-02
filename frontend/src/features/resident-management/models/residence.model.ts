@@ -19,6 +19,11 @@ export interface Household {
     code: string;
     apartmentId: string;
     headId: string;
+    /** Nhãn backend trả kèm để hiển thị, không gửi lên khi lưu. */
+    apartmentCode: string;
+    headName: string;
+    /** Số người đang cư trú trong hộ. */
+    memberCount: number;
 }
 
 export const RESIDENT_STATUSES = {
@@ -40,6 +45,8 @@ export interface Resident {
     householdId: string;
     relationship: string;
     status: keyof typeof RESIDENT_STATUSES;
+    householdCode: string;
+    isHead: boolean;
 }
 
 export const STAY_TYPES = { temporary: "Tạm trú", absence: "Tạm vắng" } as const;
@@ -55,6 +62,7 @@ export interface Stay {
     end: string;
     address: string;
     reason: string;
+    residentName: string;
 }
 
 export const VEHICLE_TYPES = { motorbike: "Xe máy", car: "Ô tô" } as const;
@@ -71,6 +79,9 @@ export interface Vehicle {
     start: string;
     /** Ngày ngừng gửi, `yyyy-mm-dd`; để trống khi vẫn đang gửi. Không xoá để giữ lịch sử tính phí. */
     end: string;
+    apartmentCode: string;
+    /** Đang gửi tính theo ngày ở Việt Nam (backend tính). */
+    active: boolean;
 }
 
 export interface ResidenceRecords {
@@ -83,7 +94,28 @@ export interface ResidenceRecords {
 
 export type ResidenceKind = keyof ResidenceRecords;
 export type ResidenceRecord<K extends ResidenceKind> = ResidenceRecords[K][number];
-export type ResidenceDraft<K extends ResidenceKind> = Omit<ResidenceRecord<K>, "id">;
+/** Trường chỉ để hiển thị (mã căn, tên chủ hộ…): backend tự ghép từ bản ghi liên kết, form không nhập. */
+type ResidenceLabelKey = "apartmentCode" | "headName" | "memberCount" | "householdCode" | "isHead" | "residentName" | "active";
+export type ResidenceDraft<K extends ResidenceKind> = Omit<ResidenceRecord<K>, "id" | ResidenceLabelKey>;
+
+/** Bộ lọc danh sách gửi lên API (mỗi loại hồ sơ chỉ dùng các khoá nó hỗ trợ). */
+export interface ResidenceFilter {
+    apartmentId?: string;
+    householdId?: string;
+    status?: string;
+}
+
+export interface ResidenceListQuery extends ResidenceFilter {
+    search?: string;
+    page: number;
+    pageSize: number;
+}
+
+export interface ResidencePage<T> {
+    items: T[];
+    total: number;
+    totalPages: number;
+}
 
 export type ResidenceChange = {
     [K in ResidenceKind]: { kind: K; before?: ResidenceRecord<K>; after?: ResidenceRecord<K> };
@@ -94,8 +126,3 @@ export interface ResidenceHistoryEntry {
     at: string;
     change: ResidenceChange;
 }
-
-/** Toàn bộ hồ sơ dân cư màn hình đang dùng (tra mã căn, tên chủ hộ, danh sách chọn…). Lịch sử tải riêng theo từng hồ sơ. */
-export type ResidenceSnapshot = ResidenceRecords;
-
-export const EMPTY_RESIDENCE: ResidenceSnapshot = { apartments: [], households: [], residents: [], stays: [], vehicles: [] };

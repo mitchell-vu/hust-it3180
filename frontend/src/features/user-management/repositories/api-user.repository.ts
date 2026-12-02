@@ -1,6 +1,6 @@
 import { translateApiError } from "@/core/http/api-error";
 import { httpClient } from "@/core/http/http-client";
-import { fetchAllPages } from "@/core/http/paginate-all";
+import type { Paginated } from "@/core/http/paginate-all";
 import type { UserRole } from "@/features/auth";
 import {
     type AccountStatus,
@@ -8,8 +8,9 @@ import {
     EmailAlreadyExistsError,
     LastAdminError,
     type UserAccount,
-    type UserFilter,
+    type UserListQuery,
     UserNotFoundError,
+    type UserPage,
 } from "../models/user.model";
 import type { UserRepository } from "./user.repository";
 
@@ -32,14 +33,15 @@ const translateUserError = translateApiError({
 });
 
 export class ApiUserRepository implements UserRepository {
-    /** Lọc ở backend (tìm không dấu theo tên/email/SĐT); sắp xếp và phân trang ở màn hình. */
-    async list({ search, role, status }: UserFilter): Promise<UserAccount[]> {
-        const users = await fetchAllPages<UserDto>("/users", {
-            search: search.trim() || undefined,
+    /** Lọc (tìm không dấu theo tên/email/SĐT), sắp xếp và phân trang đều ở backend. */
+    async list({ search, role, status, ...rest }: UserListQuery): Promise<UserPage> {
+        const result = await httpClient.get<Paginated<UserDto>>("/users", {
+            ...rest,
+            search: search.trim(),
             role: role === "all" ? undefined : role,
             status: status === "all" ? undefined : status,
         });
-        return users.map(toUserAccount);
+        return { items: result.items.map(toUserAccount), total: result.total, totalPages: result.totalPages };
     }
 
     async create({ name, email, phone, role, password }: CreateUserInput): Promise<UserAccount> {

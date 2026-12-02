@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { SortDescriptor } from "react-aria-components";
 import { getErrorMessage } from "@/core/errors";
 import { toast } from "@/core/toast";
-import { usePagination } from "@/core/use-pagination";
+import { useServerPagination } from "@/core/use-pagination";
 import { ROLE_LABELS, useAuthSession } from "@/features/auth";
-import { EMPTY_FILTER, type UserAccount, type UserFilter, UserNotFoundError } from "../models/user.model";
+import { EMPTY_FILTER, type UserAccount, type UserFilter, type UserListQuery, UserNotFoundError, type UserSortField } from "../models/user.model";
 import { userRepository } from "../user-management.container";
 import { userKeys } from "../user-management.queries";
 
@@ -14,13 +14,7 @@ export type UserDialog = { type: "create" } | { type: "role"; user: UserAccount 
 
 const SEARCH_DEBOUNCE_MS = 300;
 
-const collator = new Intl.Collator("vi");
-
-/** Sắp xếp theo tên riêng (từ cuối) như cách gọi tên người Việt, rồi tới họ. */
-const byVietnameseName = (a: string, b: string) => {
-    const given = (name: string) => name.trim().split(/\s+/).pop() ?? "";
-    return collator.compare(given(a), given(b)) || collator.compare(a, b);
-};
+const SORT_FIELDS = new Set<string>(["createdAt", "name"] satisfies UserSortField[]);
 
 export const useUserManagementViewModel = () => {
     const { user: currentUser } = useAuthSession();
@@ -33,16 +27,27 @@ export const useUserManagementViewModel = () => {
         return () => clearTimeout(timer);
     }, [filter, queryFilter.search]);
 
+    const [sortDescriptor, setSortDescriptor] = useState<SortDescriptor>({ column: "createdAt", direction: "descending" });
+    const paging = useServerPagination();
+
+    // Lọc, sắp xếp và phân trang ở backend: mỗi lần chỉ tải đúng trang đang xem.
+    const listQuery: UserListQuery = {
+        ...queryFilter,
+        sortBy: SORT_FIELDS.has(String(sortDescriptor.column)) ? (sortDescriptor.column as UserSortField) : "createdAt",
+        sortOrder: sortDescriptor.direction === "ascending" ? "asc" : "desc",
+        page: paging.page,
+        pageSize: paging.pageSize,
+    };
     const queryClient = useQueryClient();
     const usersQuery = useQuery({
-        queryKey: userKeys.list(queryFilter),
-        queryFn: () => userRepository.list(queryFilter),
-        // Giữ danh sách cũ trong lúc tải kết quả lọc mới, tránh bảng nhấp nháy.
+        queryKey: userKeys.list(listQuery),
+        queryFn: () => userRepository.list(listQuery),
+        // Giữ danh sách cũ trong lúc tải trang / kết quả lọc mới, tránh bảng nhấp nháy.
         placeholderData: keepPreviousData,
     });
-    const users = useMemo(() => usersQuery.data ?? [], [usersQuery.data]);
+    const users = usersQuery.data?.items ?? [];
+    const pagination = paging.toPagination(usersQuery.data);
     const reload = () => queryClient.invalidateQueries({ queryKey: userKeys.all });
-    const [sortDescriptor, setSortDescriptor] = useState<SortDescriptor>({ column: "createdAt", direction: "descending" });
 
     const [dialog, setDialog] = useState<UserDialog>(null);
     // Tách "đang mở" khỏi dữ liệu hộp thoại: khi đóng vẫn giữ `dialog` để modal kịp chạy animation đóng.
@@ -59,19 +64,11 @@ export const useUserManagementViewModel = () => {
     });
     const isActing = actionMutation.isPending;
 
-    const sortedUsers = useMemo(() => {
-        const direction = sortDescriptor.direction === "descending" ? -1 : 1;
-        return [...users].sort((a, b) => {
-            const result =
-                sortDescriptor.column === "name"
-                    ? byVietnameseName(a.name, b.name)
-                    : sortDescriptor.column === "createdAt"
-                      ? a.createdAt.localeCompare(b.createdAt)
-                      : 0;
-            return result * direction;
-        });
-    }, [users, sortDescriptor]);
-    const page = usePagination(sortedUsers);
+    // Đổi điều kiện lọc thì quay về trang 1.
+    const changeFilter = (patch: Partial<UserFilter>) => {
+        setFilter((f) => ({ ...f, ...patch }));
+        paging.reset();
+    };
 
     const openDialog = (next: UserDialog) => {
         setDialog(next);
@@ -106,9 +103,9 @@ export const useUserManagementViewModel = () => {
 
     return {
         currentUserId: currentUser?.id,
-        users: sortedUsers,
-        pageUsers: page.items,
-        pagination: page.pagination,
+        users,
+        total: usersQuery.data?.total ?? 0,
+        pagination,
         isLoading: usersQuery.isPending || (usersQuery.isFetching && usersQuery.isPlaceholderData),
         loadError: usersQuery.isError ? getErrorMessage(usersQuery.error) : undefined,
         filter,
@@ -119,11 +116,14 @@ export const useUserManagementViewModel = () => {
         dialogKey,
         isActing,
 
-        setSearch: (search: string) => setFilter((f) => ({ ...f, search })),
-        setRoleFilter: (role: UserFilter["role"]) => setFilter((f) => ({ ...f, role })),
-        setStatusFilter: (status: UserFilter["status"]) => setFilter((f) => ({ ...f, status })),
-        clearFilter: () => setFilter(EMPTY_FILTER),
-        setSortDescriptor,
+        setSearch: (search: string) => changeFilter({ search }),
+        setRoleFilter: (role: UserFilter["role"]) => changeFilter({ role }),
+        setStatusFilter: (status: UserFilter["status"]) => changeFilter({ status }),
+        clearFilter: () => changeFilter(EMPTY_FILTER),
+        setSortDescriptor: (next: SortDescriptor) => {
+            setSortDescriptor(next);
+            paging.reset();
+        },
         retry: () => void usersQuery.refetch(),
 
         openCreate: () => openDialog({ type: "create" }),

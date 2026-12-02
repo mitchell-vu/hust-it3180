@@ -5,8 +5,10 @@ import type { PrismaService } from '../../prisma/prisma.service.js';
 const SEARCHABLE = {
   apartments: ['code', 'owner_name', 'owner_phone'],
   users: ['name', 'email', 'phone'],
+  fees: ['name'],
   households: ['code'],
   residents: ['name', 'identity', 'phone'],
+  stays: ['guest_name', 'guest_identity', 'address'],
   vehicles: ['plate_key', 'owner_name'],
 } as const;
 

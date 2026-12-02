@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { getErrorMessage } from "@/core/errors";
-import { usePagination } from "@/core/use-pagination";
+import { useDebouncedValue } from "@/core/use-debounced-value";
+import { useServerPagination } from "@/core/use-pagination";
 import { billingRepository } from "../billing.container";
 import { billingKeys } from "../billing.queries";
-import { EMPTY_FEE, FEE_TYPES, type FeeDraft, type FeeSummary, type UtilityImport, formatPeriod, parseUtilityCsv, todayIso } from "../models/billing.model";
+import { EMPTY_FEE, type FeeDraft, type FeeListQuery, type FeeSummary, type UtilityImport, parseUtilityCsv, todayIso } from "../models/billing.model";
 import { useBillingViewModel } from "./use-billing-view-model";
 
 const toDraft = (fee?: FeeSummary): FeeDraft =>
@@ -21,11 +22,16 @@ export const useFeesViewModel = () => {
     const [importResult, setImportResult] = useState<UtilityImport>();
     const [isOpen, setOpen] = useState(false);
     const [draft, setDraft] = useState(EMPTY_FEE);
-    const query = search.trim().toLocaleLowerCase("vi");
-    const matches = billing.fees.filter((fee) =>
-        [fee.name, FEE_TYPES[fee.type], formatPeriod(fee.period)].some((value) => value.toLocaleLowerCase("vi").includes(query)),
-    );
-    const page = usePagination(matches);
+    const paging = useServerPagination();
+    const searchTerm = useDebouncedValue(search.trim());
+    // Chỉ tải trang đang xem; tìm theo tên khoản thu ở backend.
+    const listQuery: FeeListQuery = { search: searchTerm, page: paging.page, pageSize: paging.pageSize };
+    const feesQuery = useQuery({
+        queryKey: billingKeys.fees(listQuery),
+        queryFn: () => billingRepository.list(listQuery),
+        placeholderData: keepPreviousData,
+    });
+    const pagination = paging.toPagination(feesQuery.data);
     const amountsFeeId = modal?.type === "amounts" && isOpen ? modal.fee?.id : undefined;
     // Danh sách căn lấy từ /apartments (kế toán không có quyền xem hộ khẩu / nhân khẩu).
     const apartmentsQuery = useQuery({
@@ -59,11 +65,18 @@ export const useFeesViewModel = () => {
 
     return {
         ...billing,
+        loading: feesQuery.isPending,
+        fetching: feesQuery.isFetching,
+        error: feesQuery.isError && !feesQuery.data ? getErrorMessage(feesQuery.error) : undefined,
+        retry: () => void feesQuery.refetch(),
         search,
-        setSearch,
-        matches,
-        pageMatches: page.items,
-        pagination: page.pagination,
+        setSearch: (value: string) => {
+            setSearch(value);
+            paging.reset();
+        },
+        total: feesQuery.data?.total ?? 0,
+        fees: feesQuery.data?.items ?? [],
+        pagination,
         modal,
         isOpen,
         draft,

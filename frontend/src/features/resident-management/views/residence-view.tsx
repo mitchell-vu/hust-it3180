@@ -54,19 +54,13 @@ const ResidenceView = <K extends ResidenceKind>({ kind, definition }: { kind: K;
     const { title, singular } = definition;
     const { dialog, isDialogOpen } = vm;
     const columns = definition.fields.filter(({ key }) => definition.columns.includes(key));
-    const prerequisite =
-        kind === "households" && !vm.data.apartments.length
-            ? "Thêm căn hộ trước khi tạo hộ khẩu."
-            : kind === "residents" && !vm.data.households.length
-              ? "Thêm hộ khẩu trước khi tạo nhân khẩu."
-              : undefined;
 
     return (
         <PageContainer>
             <PageHeader
                 title={title}
                 actions={
-                    <Button iconLeading={Plus} onPress={() => vm.openEdit()} isDisabled={vm.load.loading || !!vm.load.error || !!prerequisite}>
+                    <Button iconLeading={Plus} onPress={() => vm.openEdit()} isDisabled={vm.load.loading || !!vm.load.error}>
                         Thêm {singular}
                     </Button>
                 }
@@ -83,11 +77,11 @@ const ResidenceView = <K extends ResidenceKind>({ kind, definition }: { kind: K;
                     }
                 />
             ) : (
-                <PaginatedTableCardRoot aria-busy={vm.load.loading} pagination={vm.pagination}>
+                <PaginatedTableCardRoot aria-busy={vm.load.loading || vm.isFetching} pagination={vm.pagination}>
                     <TableCard.Header
                         title={`Danh sách ${singular}`}
                         className="md:items-center"
-                        badge={vm.load.loading ? undefined : String(vm.records.length)}
+                        badge={vm.load.loading ? undefined : String(vm.total)}
                         contentTrailing={
                             <Input
                                 aria-label={`Tìm ${singular}`}
@@ -114,9 +108,7 @@ const ResidenceView = <K extends ResidenceKind>({ kind, definition }: { kind: K;
                             <ResidenceTableSkeleton columns={[...columns.map(({ key }) => key), ...(definition.extraColumns?.map(({ id }) => id) ?? [])]} />
                         ) : (
                             <Table.Body
-                                items={vm.pageRecords}
-                                // Ô hiển thị đọc thêm từ vm.data (mã căn, tên chủ hộ, số thành viên…): vẽ lại dòng khi dữ liệu đổi.
-                                dependencies={[vm.data]}
+                                items={vm.records}
                                 renderEmptyState={() =>
                                     vm.search.trim() ? (
                                         <TableEmptyState
@@ -132,13 +124,10 @@ const ResidenceView = <K extends ResidenceKind>({ kind, definition }: { kind: K;
                                         <TableEmptyState
                                             icon={Icon}
                                             title={`Chưa có ${singular}`}
-                                            description={prerequisite}
                                             actions={
-                                                !prerequisite && (
-                                                    <Button iconLeading={Plus} onPress={() => vm.openEdit()}>
-                                                        Thêm {singular}
-                                                    </Button>
-                                                )
+                                                <Button iconLeading={Plus} onPress={() => vm.openEdit()}>
+                                                    Thêm {singular}
+                                                </Button>
                                             }
                                         />
                                     )
@@ -148,11 +137,11 @@ const ResidenceView = <K extends ResidenceKind>({ kind, definition }: { kind: K;
                                     <Table.Row id={record.id} onAction={() => vm.openEdit(record)} className="cursor-pointer">
                                         {columns.map((field) => (
                                             <Table.Cell key={field.key} className={NOWRAP_KEYS.has(field.key) ? "whitespace-nowrap" : undefined}>
-                                                {displayField(field, record, vm.data) || "—"}
+                                                {displayField(field, record) || "—"}
                                             </Table.Cell>
                                         ))}
                                         {definition.extraColumns?.map((column) => (
-                                            <Table.Cell key={column.id}>{column.display(record, vm.data)}</Table.Cell>
+                                            <Table.Cell key={column.id}>{column.display(record)}</Table.Cell>
                                         ))}
                                         <Table.Cell className="px-4">
                                             <ResidenceRowActions
@@ -171,20 +160,21 @@ const ResidenceView = <K extends ResidenceKind>({ kind, definition }: { kind: K;
             )}
             {dialog?.type === "edit" && (
                 <ResidenceEditorModal
+                    key={dialog.session}
                     isOpen={isDialogOpen}
                     onClose={vm.close}
                     icon={Icon}
                     definition={definition}
-                    recordId={dialog.id}
+                    recordId={dialog.record?.id}
                     draft={dialog.draft}
-                    data={vm.data}
+                    labels={dialog.labels}
                     errors={vm.errors}
                     busy={vm.busy && !vm.isMemberOpen}
                     onChange={vm.changeField}
                     onSave={vm.save}
                 >
-                    {kind === "households" && dialog.id && <HouseholdMembers householdId={dialog.id} data={vm.data} busy={vm.busy} onAdd={vm.startMember} />}
-                    {dialog.id && <ResidenceContext kind={kind} recordId={dialog.id} data={vm.data} />}
+                    {kind === "households" && dialog.record && <HouseholdMembers householdId={dialog.record.id} busy={vm.busy} onAdd={vm.startMember} />}
+                    {dialog.record && <ResidenceContext kind={kind} recordId={dialog.record.id} />}
                 </ResidenceEditorModal>
             )}
             {vm.memberDraft && (
@@ -194,7 +184,7 @@ const ResidenceView = <K extends ResidenceKind>({ kind, definition }: { kind: K;
                     icon={Users01}
                     definition={residentDefinition}
                     draft={vm.memberDraft}
-                    data={vm.data}
+                    labels={vm.memberLabels}
                     errors={vm.memberErrors}
                     busy={vm.busy}
                     lockedField="householdId"

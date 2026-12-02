@@ -71,7 +71,8 @@ const formatRate = (fee: FeeSummary) => {
 export const FeesView = () => {
     const vm = useFeesViewModel();
     const { draft, modal, busy, errors } = vm;
-    const parking = useParkingRatesViewModel();
+    // Đơn giá hiện hành chỉ cần khi đang lập / sửa đợt phí gửi xe chưa có đơn giá riêng.
+    const parking = useParkingRatesViewModel(vm.isOpen && vm.modal?.type === "edit" && vm.draft.type === "parking" && !vm.modal.fee?.parkingRates);
     const locked = busy || !!modal?.fee?.paymentCount;
 
     return (
@@ -92,11 +93,11 @@ export const FeesView = () => {
             {vm.error ? (
                 <StatusView icon={ReceiptCheck} title="Không tải được khoản thu" description={vm.error} actions={<Button onPress={vm.retry}>Thử lại</Button>} />
             ) : (
-                <PaginatedTableCardRoot aria-busy={vm.loading} pagination={vm.pagination}>
+                <PaginatedTableCardRoot aria-busy={vm.loading || vm.fetching} pagination={vm.pagination}>
                     <TableCard.Header
                         title="Danh sách khoản thu"
                         className="md:items-center"
-                        badge={vm.loading ? undefined : String(vm.matches.length)}
+                        badge={vm.loading ? undefined : String(vm.total)}
                         contentTrailing={
                             <Input
                                 aria-label="Tìm khoản thu"
@@ -137,7 +138,7 @@ export const FeesView = () => {
                                 />
                             )
                         }
-                        rows={vm.pageMatches.map((fee) => ({
+                        rows={vm.fees.map((fee) => ({
                             id: fee.id,
                             onAction: () => vm.open("edit", fee),
                             cells: [
@@ -273,7 +274,7 @@ export const FeesView = () => {
                         <Button color="secondary" onPress={parking.close} isDisabled={parking.busy}>
                             Hủy
                         </Button>
-                        <Button type="submit" isLoading={parking.busy}>
+                        <Button type="submit" isLoading={parking.busy} isDisabled={parking.loading}>
                             Lưu
                         </Button>
                     </>
@@ -283,9 +284,9 @@ export const FeesView = () => {
                     label="Xe máy (đ/xe/tháng)"
                     inputMode="numeric"
                     isRequired
-                    isDisabled={parking.busy}
-                    isInvalid={!!parking.errors.motorbike}
-                    hint={parking.errors.motorbike}
+                    isDisabled={parking.busy || parking.loading}
+                    isInvalid={!!parking.errors.motorbike || !!parking.loadError}
+                    hint={parking.errors.motorbike ?? parking.loadError}
                     value={parking.draft.motorbike}
                     onChange={(motorbike) => parking.change({ motorbike })}
                 />
@@ -293,7 +294,7 @@ export const FeesView = () => {
                     label="Ô tô (đ/xe/tháng)"
                     inputMode="numeric"
                     isRequired
-                    isDisabled={parking.busy}
+                    isDisabled={parking.busy || parking.loading}
                     isInvalid={!!parking.errors.car}
                     hint={parking.errors.car}
                     value={parking.draft.car}

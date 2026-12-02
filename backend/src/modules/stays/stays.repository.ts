@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma, StayType } from '../../generated/prisma/client.js';
 import { type Tx } from '../../common/database/transaction.js';
+import { findIdsByUnaccentSearch } from '../../common/database/unaccent-search.js';
 import {
   type PaginationQuery,
   toSkipTake,
@@ -33,10 +34,38 @@ export class StaysRepository {
   }
 
   async list(
-    filter: { type?: StayType; residentId?: string; activeOn?: Date },
+    filter: {
+      search?: string;
+      type?: StayType;
+      residentId?: string;
+      activeOn?: Date;
+    },
     pagination: PaginationQuery,
   ): Promise<{ items: StayRow[]; total: number }> {
     const where: Prisma.StayWhereInput = {
+      // Khớp thông tin khách / địa chỉ của đăng ký, hoặc tên / CCCD / SĐT của nhân khẩu.
+      ...(filter.search && {
+        OR: [
+          {
+            id: {
+              in: await findIdsByUnaccentSearch(
+                this.prisma,
+                'stays',
+                filter.search,
+              ),
+            },
+          },
+          {
+            residentId: {
+              in: await findIdsByUnaccentSearch(
+                this.prisma,
+                'residents',
+                filter.search,
+              ),
+            },
+          },
+        ],
+      }),
       type: filter.type,
       residentId: filter.residentId,
       ...(filter.activeOn && {

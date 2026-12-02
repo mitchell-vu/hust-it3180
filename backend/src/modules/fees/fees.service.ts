@@ -55,7 +55,7 @@ export class FeesService {
     const where: Prisma.FeeWhereInput = {
       type,
       period,
-      ...(search && { name: { contains: search, mode: 'insensitive' } }),
+      ...(search && { id: { in: await this.fees.searchIds(search) } }),
     };
     // Số đợt thu nhỏ (vài đợt mỗi tháng): tính sổ thu cho cả danh sách rồi phân trang trong bộ nhớ.
     const all = (await this.fees.ledger(where, todayInVietnam())).map(

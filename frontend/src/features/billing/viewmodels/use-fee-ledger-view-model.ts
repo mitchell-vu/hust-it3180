@@ -1,17 +1,26 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { getErrorMessage } from "@/core/errors";
+import { useDebouncedValue } from "@/core/use-debounced-value";
 import { usePagination } from "@/core/use-pagination";
 import { billingRepository } from "../billing.container";
 import { billingKeys } from "../billing.queries";
-import { type FeeRow, type Payment, type PaymentDraft, validatePayment } from "../models/billing.model";
+import { type FeeBase, type FeeListQuery, type FeeRow, type Payment, type PaymentDraft, formatPeriod, validatePayment } from "../models/billing.model";
 import { useBillingViewModel } from "./use-billing-view-model";
 
 const EMPTY_PAYMENT: PaymentDraft = { amount: "", payer: "", note: "" };
 
+/** Ô chọn khoản thu: tải 20 đợt mới nhất, gõ để tìm thêm theo tên ở backend. */
+const FEE_OPTION_COUNT = 20;
+const LATEST_FEES: FeeListQuery = { search: "", page: 1, pageSize: FEE_OPTION_COUNT };
+
+const feeLabel = (fee: Pick<FeeBase, "name" | "period">) => `${fee.name} · ${formatPeriod(fee.period)}`;
+
 export const useFeeLedgerViewModel = () => {
     const billing = useBillingViewModel();
     const [feeId, setFeeId] = useState("");
+    // `undefined`: ô chọn đang hiện nhãn của khoản thu đã chọn (chưa gõ tìm).
+    const [feeInput, setFeeInput] = useState<string>();
     const [search, setSearch] = useState("");
     const [status, setStatus] = useState("all");
     const [apartmentId, setApartmentId] = useState<string>();
@@ -20,14 +29,28 @@ export const useFeeLedgerViewModel = () => {
     const [reason, setReason] = useState("");
     const [isOpen, setOpen] = useState(false);
 
-    // Danh sách chỉ có số tổng hợp; số liệu từng căn và giao dịch của đợt đang chọn tải riêng.
-    const selectedId = (billing.fees.find((item) => item.id === feeId) ?? billing.fees[0])?.id;
+    // Mặc định chọn đợt mới nhất. Số liệu từng căn và giao dịch của đợt đang chọn tải riêng.
+    const latestQuery = useQuery({ queryKey: billingKeys.fees(LATEST_FEES), queryFn: () => billingRepository.list(LATEST_FEES) });
+    const feeSearch = useDebouncedValue(feeInput?.trim() ?? "");
+    const optionsQueryKey: FeeListQuery = { ...LATEST_FEES, search: feeSearch };
+    const optionsQuery = useQuery({
+        queryKey: billingKeys.fees(optionsQueryKey),
+        queryFn: () => billingRepository.list(optionsQueryKey),
+        placeholderData: keepPreviousData,
+    });
+    const selectedId = feeId || latestQuery.data?.items[0]?.id;
     const feeQuery = useQuery({
         queryKey: billingKeys.fee(selectedId ?? ""),
         queryFn: () => billingRepository.get(selectedId!),
         enabled: !!selectedId,
     });
     const fee = feeQuery.data;
+    const knownFees = [...(optionsQuery.data?.items ?? []), ...(latestQuery.data?.items ?? []), ...(fee ? [fee] : [])];
+    const selectedFee = knownFees.find((item) => item.id === selectedId);
+    const selectedLabel = selectedFee ? feeLabel(selectedFee) : "";
+    const feeOptions = (optionsQuery.data?.items ?? []).map((item) => ({ id: item.id, label: feeLabel(item) }));
+    // Đợt đang chọn có thể không nằm trong kết quả tìm: vẫn giữ để ô hiện đúng nhãn.
+    if (selectedId && !feeOptions.some((option) => option.id === selectedId)) feeOptions.unshift({ id: selectedId, label: selectedLabel });
     const query = search.trim().toLocaleLowerCase("vi");
     const allRows = fee?.rows ?? [];
     const rows = allRows.filter((row) => {
@@ -42,15 +65,28 @@ export const useFeeLedgerViewModel = () => {
 
     return {
         ...billing,
-        loading: billing.loading || (!!selectedId && feeQuery.isPending),
-        error: billing.error ?? (feeQuery.isError && !fee ? getErrorMessage(feeQuery.error) : undefined),
+        loading: latestQuery.isPending || (!!selectedId && feeQuery.isPending),
+        error:
+            latestQuery.isError && !latestQuery.data
+                ? getErrorMessage(latestQuery.error)
+                : feeQuery.isError && !fee
+                  ? getErrorMessage(feeQuery.error)
+                  : undefined,
         retry: () => {
-            billing.retry();
+            void latestQuery.refetch();
             void feeQuery.refetch();
         },
+        hasFees: !!latestQuery.data?.total,
         feeId: selectedId ?? "",
+        feeInput: feeInput ?? selectedLabel,
+        feeOptions,
+        feeOptionsLoading: optionsQuery.isFetching,
+        setFeeInput: (value: string) => setFeeInput(value === selectedLabel ? undefined : value),
+        selectFee: (id: string) => {
+            setFeeId(id);
+            setFeeInput(undefined);
+        },
         fee,
-        setFeeId,
         rows,
         pageRows: page.items,
         pagination: page.pagination,

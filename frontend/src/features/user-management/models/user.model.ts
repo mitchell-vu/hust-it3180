@@ -39,6 +39,22 @@ export interface UserFilter {
 
 export const EMPTY_FILTER: UserFilter = { search: "", role: "all", status: "all" };
 
+export type UserSortField = "createdAt" | "name";
+
+/** Điều kiện tải một trang danh sách tài khoản (lọc, sắp xếp và phân trang đều ở backend). */
+export interface UserListQuery extends UserFilter {
+    sortBy: UserSortField;
+    sortOrder: "asc" | "desc";
+    page: number;
+    pageSize: number;
+}
+
+export interface UserPage {
+    items: UserAccount[];
+    total: number;
+    totalPages: number;
+}
+
 /* ---------- Lỗi nghiệp vụ ---------- */
 
 export class EmailAlreadyExistsError extends AppError {

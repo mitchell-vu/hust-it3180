@@ -8,37 +8,50 @@ import { DEFAULT_PARKING_RATES, type ParkingRates, type ParkingRatesDraft, valid
 
 const toDraft = (rates: ParkingRates): ParkingRatesDraft => ({ motorbike: String(rates.motorbike), car: String(rates.car) });
 
-/** Đơn giá gửi xe (UC-V06): áp dụng cho các đợt phí gửi xe lập sau khi lưu; đợt cũ giữ đơn giá lúc lập. */
-export const useParkingRatesViewModel = () => {
+const EMPTY_DRAFT: ParkingRatesDraft = { motorbike: "", car: "" };
+
+/**
+ * Đơn giá gửi xe (UC-V06): áp dụng cho các đợt phí gửi xe lập sau khi lưu; đợt cũ giữ đơn giá lúc lập.
+ * Chỉ tải khi mở hộp thoại đơn giá, hoặc khi màn hình cần hiện đơn giá (`needed`, ví dụ đang lập đợt phí gửi xe).
+ */
+export const useParkingRatesViewModel = (needed = false) => {
     const queryClient = useQueryClient();
-    const ratesQuery = useQuery({ queryKey: billingKeys.parkingRates(), queryFn: () => billingRepository.getParkingRates() });
+    const [isOpen, setOpen] = useState(false);
+    const ratesQuery = useQuery({
+        queryKey: billingKeys.parkingRates(),
+        queryFn: () => billingRepository.getParkingRates(),
+        enabled: isOpen || needed,
+    });
     const rates = ratesQuery.data ?? DEFAULT_PARKING_RATES;
     const mutation = useMutation({
         mutationFn: (draft: ParkingRatesDraft) => billingRepository.saveParkingRates(validateParkingRates(draft)),
         onSuccess: (saved) => queryClient.setQueryData(billingKeys.parkingRates(), saved),
     });
-    const [draft, setDraft] = useState(toDraft(DEFAULT_PARKING_RATES));
+    // `undefined` cho tới khi có đơn giá hiện hành để điền vào form (mẫu "adjusting state while rendering").
+    const [draft, setDraft] = useState<ParkingRatesDraft>();
+    if (isOpen && !draft && ratesQuery.data) setDraft(toDraft(ratesQuery.data));
     const [errors, setErrors] = useState<Partial<Record<keyof ParkingRates, string>>>({});
-    const [isOpen, setOpen] = useState(false);
 
     return {
         rates,
-        draft,
+        draft: draft ?? EMPTY_DRAFT,
+        loading: isOpen && !draft,
+        loadError: ratesQuery.isError && !ratesQuery.data ? getErrorMessage(ratesQuery.error) : undefined,
         errors,
         isOpen,
         busy: mutation.isPending,
         open: () => {
-            setDraft(toDraft(rates));
+            setDraft(undefined);
             setErrors({});
             setOpen(true);
         },
         close: () => setOpen(false),
         change: (patch: Partial<ParkingRatesDraft>) => {
-            setDraft((current) => ({ ...current, ...patch }));
+            setDraft((current) => current && { ...current, ...patch });
             setErrors({});
         },
         save: async () => {
-            if (!isOpen || mutation.isPending) return;
+            if (!isOpen || !draft || mutation.isPending) return;
             try {
                 await mutation.mutateAsync(draft);
                 setOpen(false);

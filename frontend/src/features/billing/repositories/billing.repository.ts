@@ -1,9 +1,9 @@
 import type { DebtRow, FeeReport, ReportApartment, ReportFilter, Statement } from "../models/billing-report.model";
-import type { Fee, FeeDraft, FeeSummary, ParkingRates, Payment, PaymentDraft, UtilityApartment } from "../models/billing.model";
+import type { Fee, FeeDraft, FeeListQuery, FeePage, ParkingRates, Payment, PaymentDraft, UtilityApartment } from "../models/billing.model";
 
 /**
  * Thu phí và thống kê (backend NestJS):
- *  - GET    /fees                                  → list
+ *  - GET    /fees?search=&page=&pageSize=          → list (một trang)
  *  - GET    /fees/:id                              → get
  *  - POST   /fees, PATCH /fees/:id                 → save
  *  - DELETE /fees/:id                              → remove
@@ -16,7 +16,7 @@ import type { Fee, FeeDraft, FeeSummary, ParkingRates, Payment, PaymentDraft, Ut
  *  - GET    /reports/fees | /reports/debts | /reports/apartments | /reports/apartments/:id
  */
 export interface BillingRepository {
-    list(): Promise<FeeSummary[]>;
+    list(query: FeeListQuery): Promise<FeePage>;
     get(id: string): Promise<Fee>;
     /** @throws ValidationError */
     save(draft: FeeDraft, id?: string): Promise<Fee>;

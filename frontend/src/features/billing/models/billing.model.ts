@@ -103,6 +103,19 @@ export interface PaymentDraft {
 }
 
 /** Chi tiết một đợt: số liệu từng căn và các giao dịch. */
+/** Điều kiện tải một trang danh sách đợt thu (tìm theo tên ở backend, mới nhất trước). */
+export interface FeeListQuery {
+    search?: string;
+    page: number;
+    pageSize: number;
+}
+
+export interface FeePage {
+    items: FeeSummary[];
+    total: number;
+    totalPages: number;
+}
+
 export interface Fee extends FeeSummary {
     rows: FeeRow[];
     payments: Payment[];
@@ -124,7 +137,8 @@ const isCalendarDate = (value: string) => {
 };
 
 /** Kiểm tra sớm ở client; backend kiểm tra lại (kể cả trùng kỳ khi hai người lập cùng lúc). */
-export const validateFee = (draft: FeeDraft, fees: Pick<FeeBase, "id" | "type" | "period">[], id?: string) => {
+/** Kiểm tra trên chính form; trùng loại phí trong cùng kỳ do backend kiểm tra (trả lỗi ở trường `period`). */
+export const validateFee = (draft: FeeDraft) => {
     const name = draft.name.trim();
     const description = draft.description.trim();
     const { type, period, dueDate } = draft;
@@ -142,9 +156,6 @@ export const validateFee = (draft: FeeDraft, fees: Pick<FeeBase, "id" | "type" |
     if (!isCalendarDate(dueDate)) errors.dueDate = type === "contribution" ? "Chọn ngày kết thúc đợt." : "Chọn hạn nộp.";
     else if (!errors.period && dueDate < period + "-01") errors.dueDate = "Hạn nộp phải từ ngày đầu kỳ thu trở đi.";
     if (description.length > 500) errors.description = "Mô tả tối đa 500 ký tự.";
-    if (!errors.period && type !== "contribution" && fees.some((fee) => fee.id !== id && fee.type === type && fee.period === period)) {
-        errors.period = "Loại phí này đã có đợt thu trong kỳ.";
-    }
     if (Object.keys(errors).length) throw new ValidationError(errors);
     return { name, type, period, rate: hasNoRate(type) ? 0 : rate, dueDate, description };
 };

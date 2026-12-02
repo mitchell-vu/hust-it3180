@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ValidationError, getErrorMessage } from "@/core/errors";
 import { toast } from "@/core/toast";
 import { billingRepository } from "../billing.container";
@@ -7,13 +7,11 @@ import { billingKeys } from "../billing.queries";
 import { type FeeDraft, type PaymentDraft, validateFee, validateVoidReason } from "../models/billing.model";
 
 /**
- * Phần dùng chung của màn khoản thu và màn thu phí: danh sách đợt thu + các thao tác ghi.
- * Ghi xong thì tải lại mọi dữ liệu thu phí (danh sách, chi tiết đợt, thống kê).
+ * Phần dùng chung của màn khoản thu và màn thu phí: các thao tác ghi (mỗi màn tự tải dữ liệu của mình).
+ * Ghi xong thì invalidate mọi dữ liệu thu phí; TanStack chỉ tải lại các query đang hiển thị.
  */
 export const useBillingViewModel = () => {
     const queryClient = useQueryClient();
-    const feesQuery = useQuery({ queryKey: billingKeys.fees(), queryFn: () => billingRepository.list() });
-    const fees = feesQuery.data ?? [];
     const [errors, setErrors] = useState<Partial<Record<string, string>>>({});
 
     const mutation = useMutation({
@@ -37,16 +35,12 @@ export const useBillingViewModel = () => {
     };
 
     return {
-        fees,
-        error: feesQuery.isError && !feesQuery.data ? getErrorMessage(feesQuery.error) : undefined,
-        loading: feesQuery.isPending,
         busy: mutation.isPending,
         errors,
         clearErrors: () => setErrors({}),
-        retry: () => void feesQuery.refetch(),
         save: (draft: FeeDraft, id?: string) =>
             commit(async () => {
-                validateFee(draft, fees, id);
+                validateFee(draft);
                 return billingRepository.save(draft, id);
             }, "Đã lưu khoản thu"),
         remove: (id: string) => commit(() => billingRepository.remove(id), "Đã xóa khoản thu"),

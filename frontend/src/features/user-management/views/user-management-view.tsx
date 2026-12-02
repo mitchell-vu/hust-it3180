@@ -38,10 +38,10 @@ export const UserManagementView = () => {
                 }
             />
 
-            <PaginatedTableCardRoot pagination={vm.pagination}>
+            <PaginatedTableCardRoot aria-busy={vm.isLoading} pagination={vm.pagination}>
                 <TableCard.Header
                     title="Thành viên Ban quản trị"
-                    badge={vm.isLoading ? undefined : `${vm.users.length} tài khoản`}
+                    badge={vm.isLoading ? undefined : `${vm.total} tài khoản`}
                     contentTrailing={<Filters vm={vm} />}
                     className="md:flex-col xl:flex-row xl:items-center"
                 />
@@ -119,7 +119,7 @@ const UsersTable = ({ vm }: { vm: UserManagementViewModel }) => {
         <Table aria-label="Danh sách tài khoản" sortDescriptor={vm.sortDescriptor} onSortChange={vm.setSortDescriptor}>
             <UsersTableHeader />
 
-            <Table.Body items={vm.pageUsers} renderEmptyState={() => <EmptyUsers vm={vm} />}>
+            <Table.Body items={vm.users} renderEmptyState={() => <EmptyUsers vm={vm} />}>
                 {(user) => {
                     const canChangeRole = user.id !== vm.currentUserId;
                     return (

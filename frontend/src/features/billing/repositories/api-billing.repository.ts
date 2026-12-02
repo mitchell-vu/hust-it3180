@@ -1,11 +1,13 @@
 import { translateApiError } from "@/core/http/api-error";
 import { httpClient } from "@/core/http/http-client";
-import { fetchAllPages } from "@/core/http/paginate-all";
+import { type Paginated, fetchAllPages } from "@/core/http/paginate-all";
 import type { DebtRow, FeeReport, ReportApartment, ReportFilter, Statement } from "../models/billing-report.model";
 import {
     type Fee,
     type FeeBase,
     type FeeDraft,
+    type FeeListQuery,
+    type FeePage,
     type FeeRow,
     type FeeSummary,
     type FeeTotals,
@@ -123,8 +125,9 @@ const reportQuery = ({ period, type }: ReportFilter) => ({ period, type });
 const translatePaymentError = translateApiError({}, { payerName: "payer" });
 
 export class ApiBillingRepository implements BillingRepository {
-    async list(): Promise<FeeSummary[]> {
-        return (await fetchAllPages<FeeSummaryDto>("/fees")).map(toSummary);
+    async list(query: FeeListQuery): Promise<FeePage> {
+        const result = await httpClient.get<Paginated<FeeSummaryDto>>("/fees", { ...query });
+        return { items: result.items.map(toSummary), total: result.total, totalPages: result.totalPages };
     }
 
     async get(id: string): Promise<Fee> {
@@ -159,6 +162,7 @@ export class ApiBillingRepository implements BillingRepository {
         return toFee(await httpClient.put<FeeDetailDto>(`/fees/${id}/charges`, body).catch(translateApiError()));
     }
 
+    /** Màn nhập số tiền thu hộ cần đủ mọi căn (một dòng / căn, import CSV theo mã căn) nên tải hết, chỉ khi mở màn đó. */
     async utilityApartments(): Promise<UtilityApartment[]> {
         const apartments = await fetchAllPages<{ id: string; code: string; ownerName: string | null }>("/apartments", { sortBy: "code" });
         return apartments.map(({ id, code, ownerName }) => ({ id, code, owner: ownerName ?? "" }));

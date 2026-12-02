@@ -1,6 +1,6 @@
 import { translateApiError } from "@/core/http/api-error";
 import { httpClient } from "@/core/http/http-client";
-import { fetchAllPages } from "@/core/http/paginate-all";
+import { type Paginated, fetchAllPages } from "@/core/http/paginate-all";
 import type {
     Apartment,
     Household,
@@ -8,8 +8,9 @@ import type {
     ResidenceDraft,
     ResidenceHistoryEntry,
     ResidenceKind,
+    ResidenceListQuery,
+    ResidencePage,
     ResidenceRecord,
-    ResidenceSnapshot,
     Resident,
     Stay,
     Vehicle,
@@ -32,7 +33,10 @@ interface HouseholdDto {
     id: string;
     code: string;
     apartmentId: string;
+    apartmentCode: string;
     headId: string | null;
+    headName: string | null;
+    memberCount: number;
 }
 
 interface ResidentDto {
@@ -44,14 +48,17 @@ interface ResidentDto {
     phone: string | null;
     email: string | null;
     householdId: string;
+    householdCode: string;
     relationship: string | null;
     status: Resident["status"];
+    isHead: boolean;
 }
 
 interface StayDto {
     id: string;
     type: Stay["type"];
     residentId: string | null;
+    residentName: string | null;
     guestName: string | null;
     guestIdentity: string | null;
     startDate: string;
@@ -65,9 +72,11 @@ interface VehicleDto {
     plate: string;
     type: Vehicle["type"];
     apartmentId: string;
+    apartmentCode: string;
     ownerName: string | null;
     startDate: string;
     endDate: string | null;
+    active: boolean;
 }
 
 interface ResidenceChangeDto {
@@ -94,7 +103,15 @@ const toApartment = ({ id, code, floor, area, ownerName, ownerPhone, status }: A
     status,
 });
 
-const toHousehold = ({ id, code, apartmentId, headId }: HouseholdDto): Household => ({ id, code, apartmentId, headId: text(headId) });
+const toHousehold = (dto: HouseholdDto): Household => ({
+    id: dto.id,
+    code: dto.code,
+    apartmentId: dto.apartmentId,
+    headId: text(dto.headId),
+    apartmentCode: text(dto.apartmentCode),
+    headName: text(dto.headName),
+    memberCount: dto.memberCount ?? 0,
+});
 
 const toResident = (dto: ResidentDto): Resident => ({
     id: dto.id,
@@ -107,6 +124,8 @@ const toResident = (dto: ResidentDto): Resident => ({
     householdId: dto.householdId,
     relationship: text(dto.relationship),
     status: dto.status,
+    householdCode: text(dto.householdCode),
+    isHead: dto.isHead ?? false,
 });
 
 const toStay = (dto: StayDto): Stay => ({
@@ -119,6 +138,7 @@ const toStay = (dto: StayDto): Stay => ({
     end: dto.endDate,
     address: dto.address,
     reason: text(dto.reason),
+    residentName: text(dto.residentName),
 });
 
 const toVehicle = (dto: VehicleDto): Vehicle => ({
@@ -129,6 +149,8 @@ const toVehicle = (dto: VehicleDto): Vehicle => ({
     owner: text(dto.ownerName),
     start: dto.startDate,
     end: text(dto.endDate),
+    apartmentCode: text(dto.apartmentCode),
+    active: dto.active ?? false,
 });
 
 /** Mỗi loại hồ sơ: đường dẫn API, đổi DTO → model, model → body, và tên trường lỗi API → trường form. */
@@ -205,11 +227,6 @@ type Resource<K extends ResidenceKind> = {
 
 const resourceOf = <K extends ResidenceKind>(kind: K) => resources[kind] as unknown as Resource<K>;
 
-const listAll = async <K extends ResidenceKind>(kind: K): Promise<ResidenceRecord<K>[]> => {
-    const { path, query, toRecord } = resourceOf(kind);
-    return (await fetchAllPages<never>(path, query)).map(toRecord);
-};
-
 /** Ảnh chụp trong lịch sử có dạng response của API: đổi về model như dữ liệu thường. */
 const toChange = ({ kind, before, after }: ResidenceChangeDto): ResidenceChange => {
     const map = (value: Record<string, unknown> | null) => (value ? resourceOf(kind).toRecord(value as never) : undefined);
@@ -217,15 +234,10 @@ const toChange = ({ kind, before, after }: ResidenceChangeDto): ResidenceChange 
 };
 
 export class ApiResidenceRepository implements ResidenceRepository {
-    async list(): Promise<ResidenceSnapshot> {
-        const [apartments, households, residents, stays, vehicles] = await Promise.all([
-            listAll("apartments"),
-            listAll("households"),
-            listAll("residents"),
-            listAll("stays"),
-            listAll("vehicles"),
-        ]);
-        return { apartments, households, residents, stays, vehicles };
+    async list<K extends ResidenceKind>(kind: K, listQuery: ResidenceListQuery): Promise<ResidencePage<ResidenceRecord<K>>> {
+        const { path, query, toRecord } = resourceOf(kind);
+        const result = await httpClient.get<Paginated<never>>(path, { ...query, ...listQuery });
+        return { items: result.items.map(toRecord), total: result.total, totalPages: result.totalPages };
     }
 
     async save<K extends ResidenceKind>(kind: K, draft: ResidenceDraft<K>, id?: string): Promise<ResidenceRecord<K>> {

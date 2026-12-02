@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { FeeType, Prisma } from '../../generated/prisma/client.js';
 import type { Tx } from '../../common/database/transaction.js';
+import { findIdsByUnaccentSearch } from '../../common/database/unaccent-search.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { computeDue, loadLedger, type LedgerFee } from './fee-ledger.js';
 import { DEFAULT_PARKING_RATES } from './fees.schemas.js';
@@ -36,6 +37,11 @@ export const periodBounds = (period: string) => {
 @Injectable()
 export class FeesRepository {
   constructor(private readonly prisma: PrismaService) {}
+
+  /** Id các đợt thu có tên chứa `term`, không phân biệt hoa thường và không dấu ("dien" khớp "Điện"). */
+  searchIds(term: string): Promise<string[]> {
+    return findIdsByUnaccentSearch(this.prisma, 'fees', term);
+  }
 
   transaction<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
     return this.prisma.$transaction(fn);

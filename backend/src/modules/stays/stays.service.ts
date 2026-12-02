@@ -36,9 +36,9 @@ export class StaysService {
   constructor(private readonly stays: StaysRepository) {}
 
   async list(query: ListStaysQuery): Promise<Paginated<StayResponse>> {
-    const { type, residentId, activeOn, page, pageSize } = query;
+    const { search, type, residentId, activeOn, page, pageSize } = query;
     const { items, total } = await this.stays.list(
-      { type, residentId, activeOn },
+      { search, type, residentId, activeOn },
       { page, pageSize },
     );
     return paginate(items.map(toStayResponse), total, { page, pageSize });

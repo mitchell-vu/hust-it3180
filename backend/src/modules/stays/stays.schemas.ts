@@ -85,6 +85,8 @@ export const updateStaySchema = z
 export type UpdateStay = z.infer<typeof updateStaySchema>;
 
 export const listStaysQuerySchema = paginationQuerySchema.extend({
+  /** Tìm theo tên / CCCD nhân khẩu hoặc khách, địa chỉ (không dấu). */
+  search: z.string().trim().max(100).optional(),
   type: z.enum(StayType).optional(),
   residentId: z.uuid().optional(),
   /** Chỉ lấy đăng ký còn hiệu lực vào ngày này (YYYY-MM-DD). */

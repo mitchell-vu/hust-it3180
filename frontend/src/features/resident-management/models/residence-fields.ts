@@ -3,18 +3,33 @@ import {
     GENDERS,
     RESIDENT_STATUSES,
     type ResidenceDraft,
+    type ResidenceFilter,
     type ResidenceKind,
     type ResidenceRecord,
-    type ResidenceSnapshot,
     STAY_TYPES,
     type Stay,
     VEHICLE_TYPES,
 } from "./residence.model";
 
-interface FieldOption {
+export interface FieldOption {
     id: string;
     label: string;
 }
+
+/** Hồ sơ dùng làm danh sách chọn cho một trường (căn hộ của hộ khẩu, hộ khẩu của nhân khẩu…). */
+export type LookupSource = "apartments" | "households" | "residents";
+
+/** Dropdown tra cứu phía server: chỉ tải khi mở form, tìm theo chữ gõ vào. */
+export type ResidenceLookup = {
+    [S in LookupSource]: {
+        source: S;
+        label: (record: ResidenceRecord<S>) => string;
+        /** Lọc thêm theo hồ sơ đang sửa; trả `null` khi chưa thể có lựa chọn (ví dụ chủ hộ của hộ chưa lưu). */
+        filter?: (recordId?: string) => ResidenceFilter | null;
+        /** Gợi ý khi không có lựa chọn nào. */
+        emptyHint: string;
+    };
+}[LookupSource];
 
 export interface ResidenceField<K extends ResidenceKind> {
     key: keyof ResidenceDraft<K> & string;
@@ -25,8 +40,11 @@ export interface ResidenceField<K extends ResidenceKind> {
     toInput?: (value: string) => string;
     fromInput?: (value: string) => string;
     inputMode?: "numeric" | "decimal";
-    options?: (data: ResidenceSnapshot, recordId?: string) => FieldOption[];
-    display?: (record: ResidenceRecord<K>, data: ResidenceSnapshot) => string;
+    /** Lựa chọn cố định (tình trạng, giới tính…). */
+    options?: () => FieldOption[];
+    /** Lựa chọn là hồ sơ khác, tra cứu qua API. `display` của trường cho nhãn của lựa chọn đang chọn. */
+    lookup?: ResidenceLookup;
+    display?: (record: ResidenceRecord<K>) => string;
     /** Ẩn trường khi không áp dụng cho bản nháp hiện tại. */
     visible?: (draft: ResidenceDraft<K>) => boolean;
     inputType?: "email" | "tel";
@@ -38,13 +56,15 @@ export interface ResidenceDefinition<K extends ResidenceKind> {
     fields: ResidenceField<K>[];
     columns: ResidenceField<K>["key"][];
     /** Cột tính toán, không phải trường nhập (ví dụ số thành viên của hộ). Hiện sau các cột trường. */
-    extraColumns?: { id: string; label: string; display: (record: ResidenceRecord<K>, data: ResidenceSnapshot) => string }[];
+    extraColumns?: { id: string; label: string; display: (record: ResidenceRecord<K>) => string }[];
     dateRange?: { start: ResidenceField<K>["key"]; end: ResidenceField<K>["key"] };
     empty: ResidenceDraft<K>;
     name: (record: ResidenceRecord<K>) => string;
 }
 
 const dateFormat = new Intl.DateTimeFormat("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" });
+
+const birthLabel = ({ name, birthDate }: { name: string; birthDate: string }) => `${name} · ${dateFormat.format(new Date(birthDate))}`;
 
 const toDateInput = (value: string) => (/^\d{4}-\d{2}-\d{2}$/.test(value) ? value.split("-").reverse().join("/") : value);
 const fromDateInput = (value: string) => {
@@ -86,8 +106,8 @@ export const householdDefinition: ResidenceDefinition<"households"> = {
         {
             id: "memberCount",
             label: "Số thành viên",
-            // Chỉ đếm người đang cư trú; người đã chuyển đi / đã mất vẫn nằm trong lịch sử của hộ.
-            display: (record, data) => String(data.residents.filter((item) => item.householdId === record.id && item.status === "active").length),
+            // Backend chỉ đếm người đang cư trú; người đã chuyển đi / đã mất vẫn nằm trong lịch sử của hộ.
+            display: (record) => String(record.memberCount),
         },
     ],
     fields: [
@@ -96,18 +116,20 @@ export const householdDefinition: ResidenceDefinition<"households"> = {
             key: "apartmentId",
             label: "Căn hộ",
             required: true,
-            options: (data) => data.apartments.map(({ id, code }) => ({ id, label: code })),
-            display: (record, data) => data.apartments.find((item) => item.id === record.apartmentId)?.code ?? "",
+            lookup: { source: "apartments", label: (apartment) => apartment.code, emptyHint: "Chưa có căn hộ. Thêm căn hộ trước khi tạo hộ khẩu." },
+            display: (record) => record.apartmentCode,
         },
         {
             key: "headId",
             label: "Chủ hộ",
             fullWidth: true,
-            options: (data, id) =>
-                data.residents
-                    .filter((item) => item.householdId === id && item.status === "active")
-                    .map(({ id, name, birthDate }) => ({ id, label: `${name} · ${dateFormat.format(new Date(birthDate))}` })),
-            display: (record, data) => data.residents.find((item) => item.id === record.headId)?.name ?? "",
+            lookup: {
+                source: "residents",
+                label: birthLabel,
+                filter: (householdId) => (householdId ? { householdId, status: "active" } : null),
+                emptyHint: "Thêm nhân khẩu vào hộ để chỉ định chủ hộ.",
+            },
+            display: (record) => record.headName,
         },
     ],
 };
@@ -143,8 +165,8 @@ export const residentDefinition: ResidenceDefinition<"residents"> = {
             key: "householdId",
             label: "Hộ khẩu",
             required: true,
-            options: (data) => data.households.map(({ id, code }) => ({ id, label: code })),
-            display: (record, data) => data.households.find((item) => item.id === record.householdId)?.code ?? "",
+            lookup: { source: "households", label: (household) => household.code, emptyHint: "Chưa có hộ khẩu. Thêm hộ khẩu trước khi tạo nhân khẩu." },
+            display: (record) => record.householdCode,
         },
         { key: "relationship", label: "Quan hệ với chủ hộ" },
         {
@@ -157,16 +179,14 @@ export const residentDefinition: ResidenceDefinition<"residents"> = {
     ],
 };
 
-export const displayField = <K extends ResidenceKind>(field: ResidenceField<K>, record: ResidenceRecord<K>, data: ResidenceSnapshot) =>
-    field.display?.(record, data) ?? String((record as ResidenceDraft<K>)[field.key]);
-
-export const normalizeSearch = (value: string) => value.trim().toLocaleLowerCase("vi").normalize("NFD").replace(/\p{M}/gu, "").replaceAll("đ", "d");
+export const displayField = <K extends ResidenceKind>(field: ResidenceField<K>, record: ResidenceRecord<K>) =>
+    field.display?.(record) ?? String((record as ResidenceDraft<K>)[field.key] ?? "");
 
 /** Tạm trú của người ngoài hệ thống: chưa chọn nhân khẩu. */
 export const isGuestStay = (draft: Pick<Stay, "type" | "residentId">) => draft.type === "temporary" && !draft.residentId;
 
-export const stayPersonName = (record: Pick<Stay, "residentId" | "guestName">, data: ResidenceSnapshot) =>
-    record.residentId ? (data.residents.find(({ id }) => id === record.residentId)?.name ?? "") : record.guestName ? record.guestName + " (ngoài hộ)" : "";
+export const stayPersonName = (record: Pick<Stay, "residentId" | "residentName" | "guestName">) =>
+    record.residentId ? record.residentName : record.guestName ? record.guestName + " (ngoài hộ)" : "";
 
 export const stayDefinition: ResidenceDefinition<"stays"> = {
     title: "Tạm trú / Tạm vắng",
@@ -188,8 +208,8 @@ export const stayDefinition: ResidenceDefinition<"stays"> = {
             label: "Nhân khẩu",
             // Tạm trú có thể là người từ nơi khác đến, chưa có trong hộ khẩu nào.
             required: false,
-            options: (data) => data.residents.map(({ id, name, birthDate }) => ({ id, label: name + " · " + toDateInput(birthDate) })),
-            display: (record, data) => stayPersonName(record, data),
+            lookup: { source: "residents", label: birthLabel, emptyHint: "Chưa có nhân khẩu. Nhập họ tên người tạm trú bên dưới." },
+            display: (record) => stayPersonName(record),
         },
         {
             key: "guestName",
@@ -223,15 +243,13 @@ export const stayDefinition: ResidenceDefinition<"stays"> = {
 
 const optionalDate = (value: string) => (value ? toDateInput(value) : "");
 
-export const isVehicleActive = (vehicle: { end: string }, today = new Date().toISOString().slice(0, 10)) => !vehicle.end || vehicle.end >= today;
-
 export const vehicleDefinition: ResidenceDefinition<"vehicles"> = {
     title: "Phương tiện",
     singular: "phương tiện",
     empty: { plate: "", type: "motorbike", apartmentId: "", owner: "", start: "", end: "" },
     name: (record) => record.plate,
     columns: ["plate", "type", "apartmentId", "owner", "start", "end"],
-    extraColumns: [{ id: "status", label: "Trạng thái", display: (record) => (isVehicleActive(record) ? "Đang gửi" : "Đã ngừng gửi") }],
+    extraColumns: [{ id: "status", label: "Trạng thái", display: (record) => (record.active ? "Đang gửi" : "Đã ngừng gửi") }],
     fields: [
         { key: "plate", label: "Biển số", required: true, placeholder: "29A-123.45", fromInput: (value) => value.toUpperCase() },
         {
@@ -245,8 +263,8 @@ export const vehicleDefinition: ResidenceDefinition<"vehicles"> = {
             key: "apartmentId",
             label: "Căn hộ",
             required: true,
-            options: (data) => data.apartments.map(({ id, code, owner }) => ({ id, label: code + (owner ? " · " + owner : "") })),
-            display: (record, data) => data.apartments.find((item) => item.id === record.apartmentId)?.code ?? "",
+            lookup: { source: "apartments", label: ({ code, owner }) => code + (owner ? " · " + owner : ""), emptyHint: "Chưa có căn hộ. Thêm căn hộ trước." },
+            display: (record) => record.apartmentCode,
         },
         { key: "owner", label: "Chủ xe" },
         {

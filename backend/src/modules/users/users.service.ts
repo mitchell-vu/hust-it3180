@@ -49,9 +49,10 @@ export class UsersService {
   ) {}
 
   async list(query: ListUsersQuery): Promise<Paginated<UserResponse>> {
-    const { search, role, status, ...pagination } = query;
+    const { search, role, status, sortBy, sortOrder, ...pagination } = query;
     const { items, total } = await this.users.list(
       { search, role, status },
+      { sortBy, sortOrder },
       pagination,
     );
     return paginate(items.map(toUserResponse), total, pagination);

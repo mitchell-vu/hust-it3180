@@ -1,16 +1,16 @@
 import type { UserRole } from "@/features/auth";
-import type { AccountStatus, CreateUserInput, UserAccount, UserFilter } from "../models/user.model";
+import type { AccountStatus, CreateUserInput, UserAccount, UserListQuery, UserPage } from "../models/user.model";
 
 /**
  * Quản trị tài khoản (chỉ Admin). Endpoint backend:
- *   GET    /users?search=&role=&status=  → list
+ *   GET    /users?search=&role=&status=&sortBy=&sortOrder=&page=&pageSize=  → list (một trang)
  *   POST   /users                         → create
  *   PATCH  /users/:id/role                → updateRole
  *   PATCH  /users/:id/status              → updateStatus
  *   DELETE /users/:id                     → remove
  */
 export interface UserRepository {
-    list(filter: UserFilter): Promise<UserAccount[]>;
+    list(query: UserListQuery): Promise<UserPage>;
     /** @throws EmailAlreadyExistsError */
     create(input: CreateUserInput): Promise<UserAccount>;
     /** @throws LastAdminError | UserNotFoundError */
