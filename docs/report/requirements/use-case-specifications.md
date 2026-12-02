@@ -1,0 +1,22 @@
+# Đặc tả use case
+
+Mọi thao tác sau đăng nhập yêu cầu phiên hợp lệ. Các thao tác quản trị tài khoản, dân cư, thu phí và xem báo cáo còn yêu cầu quyền tương ứng. Trong bảng, “quản lý” là vai trò quản lý dân cư.
+
+| Mã và mục tiêu | Tác nhân, tiền điều kiện | Luồng chính và đầu vào | Ngoại lệ | Hậu điều kiện |
+| --- | --- | --- | --- | --- |
+| UC-01 Đăng nhập | Nhân sự có tài khoản được cấp | Nhập email và mật khẩu; API xác minh tài khoản rồi cấp phiên; giao diện mở trang theo quyền | Sai thông tin hoặc tài khoản bị khóa thì từ chối; thử quá nhiều bị giới hạn | Có phiên làm việc với danh sách quyền |
+| UC-02 Cấp tài khoản | Quản trị viên | Mở danh sách, chọn tạo mới, nhập họ tên, email, mật khẩu và vai trò; lưu tài khoản | Email trùng hoặc đầu vào sai thì từ chối | Tài khoản được lưu và có thể đăng nhập khi hoạt động |
+| UC-03 Sửa hồ sơ cá nhân | Nhân sự đã đăng nhập | Mở hồ sơ, xem thông tin, sửa tên hoặc số điện thoại và lưu | Dữ liệu sai bị báo ở biểu mẫu | Hồ sơ cá nhân phản ánh giá trị mới |
+| UC-04 Đổi mật khẩu | Nhân sự đã đăng nhập | Nhập mật khẩu hiện tại, mật khẩu mới và xác nhận; gửi yêu cầu đổi | Sai mật khẩu hiện tại, xác nhận lệch hoặc mật khẩu không đạt điều kiện | Lần đăng nhập sau dùng mật khẩu mới |
+| UC-05 Quản lý căn hộ | Quản trị hoặc quản lý | Tìm kiếm theo thông tin căn; tạo/sửa mã, tầng, diện tích, chủ sở hữu, trạng thái; xóa khi đủ điều kiện | Trùng mã, dữ liệu sai hoặc còn hồ sơ liên quan | Danh sách căn cập nhật và có lịch sử |
+| UC-06 Quản lý hộ khẩu | Quản trị hoặc quản lý; căn hộ tồn tại | Tạo hoặc sửa hộ theo mã và căn; chọn thành viên đủ điều kiện làm chủ hộ | Căn không tồn tại, chủ hộ không hợp lệ hoặc hộ còn nhân khẩu khi xóa | Quan hệ hộ, căn và chủ hộ được lưu |
+| UC-07 Quản lý nhân khẩu | Quản trị hoặc quản lý; hộ khẩu tồn tại | Nhập tên, ngày sinh, giới tính, định danh tùy trường hợp, hộ và quan hệ; cập nhật trạng thái | Định danh trùng hoặc thao tác vi phạm quan hệ chủ hộ/hồ sơ cư trú | Thông tin và biến động được lưu |
+| UC-08 Đăng ký tạm trú/tạm vắng | Quản trị hoặc quản lý | Chọn loại, nhân khẩu hoặc thông tin khách nếu tạm trú, khoảng ngày và địa chỉ; lưu | Khoảng ngày sai, thiếu đối tượng hoặc trùng khoảng đăng ký theo quy tắc | Xuất hiện hồ sơ cư trú trong danh sách |
+| UC-09 Xem biến động cư trú | Quản trị hoặc quản lý | Mở lịch sử, lọc nhóm hồ sơ và đọc giá trị trước/sau; mở hồ sơ liên quan khi cần đối chiếu | Không có dữ liệu khớp thì hiển thị danh sách rỗng | Ban quản trị có thông tin để tổng hợp theo yêu cầu |
+| UC-10 Lập và quản lý đợt thu | Quản trị hoặc kế toán | Chọn loại, tên, kỳ, hạn và đơn giá/mức gợi ý tương ứng; lưu đợt, sinh dòng theo loại; tra cứu, sửa hoặc đồng bộ căn theo điều kiện | Đơn giá ngoài khoảng, trùng kỳ đối với cùng loại bắt buộc hoặc thiếu căn làm thao tác thất bại; đợt đã có giao dịch bị hạn chế sửa/xóa | Có đợt thu và số phải thu dựa trên dữ liệu tại thời điểm lập |
+| UC-11 Ghi và hủy khoản nộp | Quản trị hoặc kế toán; có dòng phải thu | Chọn đợt và căn, nhập người nộp, số tiền và ghi chú nếu có; lưu; khi nhập nhầm, chọn giao dịch và nhập lý do hủy | Số tiền không dương, căn không thuộc đợt, khoản bắt buộc vượt số dư hoặc giao dịch đã hủy | Lịch sử cập nhật và số thu được tính lại |
+| UC-12 Tra cứu thu phí/công nợ | Quản trị, quản lý hoặc kế toán ở màn báo cáo | Chọn kỳ, loại hoặc căn; xem công nợ, bảng kê giao dịch và xuất CSV khi cần | Bộ lọc không có kết quả thì trả danh sách rỗng | Dữ liệu được hiển thị hoặc tải xuống |
+| UC-13 Thống kê đóng góp | Quản trị, quản lý hoặc kế toán | Mở tổng hợp khoản thu; lọc loại đóng góp và kỳ; xem số đã đóng góp theo đợt | Đợt chưa nhận tiền có tổng bằng 0; loại trừ giao dịch hủy | Có tổng hợp đóng góp riêng |
+| UC-14 Đăng ký phương tiện | Quản trị hoặc quản lý; có căn hộ | Chọn căn, loại xe, biển số và ngày bắt đầu; nhập ngày ngừng gửi nếu có | Biển số xung đột với đăng ký khác theo khoảng thời gian hoặc ngày sai | Có dữ liệu phương tiện dùng để lập phí |
+| UC-15 Lập phí gửi xe | Quản trị hoặc kế toán; có phương tiện trong kỳ | Chọn loại gửi xe, kỳ và hạn; hệ thống đếm xe theo căn, lưu đơn giá áp dụng và tính phí | Chưa có phương tiện giao với kỳ hoặc đã có đợt gửi xe trong kỳ | Có khoản phải thu theo căn có xe |
+| UC-16 Nhập phí thu hộ | Quản trị hoặc kế toán; đã tạo đợt điện, nước hoặc internet | Nhập mã căn và số tiền theo thông báo, hoặc nhập CSV; rà soát và lưu danh sách | Mã căn không tồn tại, mã lặp, số tiền sai hoặc điều chỉnh vi phạm dữ liệu đã thu | Số phải thu của từng căn sẵn sàng để ghi nhận nộp tiền |
