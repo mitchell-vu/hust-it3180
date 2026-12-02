@@ -50,7 +50,7 @@ src/
    ├─ households/          # hộ khẩu
    ├─ residents/           # nhân khẩu
    ├─ stays/               # tạm trú / tạm vắng
-   └─ residence-history/   # lịch sử thay đổi hồ sơ dân cư + ResidencePolicy dùng chung
+   └─ residence-changes/   # lịch sử thay đổi hồ sơ dân cư
 ```
 
 Mỗi feature module có cùng khuôn:
@@ -129,7 +129,7 @@ Mỗi feature module có cùng khuôn:
 | POST   | `/stays`                             | `residents.manage`                                          |
 | PATCH  | `/stays/:id`                         | `residents.manage`                                          |
 | DELETE | `/stays/:id`                         | `residents.manage`                                          |
-| GET    | `/residence-history?kind=&recordId=` | `residents.manage` — lịch sử một hồ sơ                      |
+| GET    | `/residence-changes?kind=&recordId=` | `residents.manage` — lịch sử một hồ sơ                      |
 
 ### Quy tắc của cụm dân cư
 
@@ -137,7 +137,7 @@ Mỗi feature module có cùng khuôn:
 - Chủ hộ không được chuyển hộ, đổi trạng thái hay bị xoá khi chưa đổi chủ hộ khác.
 - Tạm vắng phải là nhân khẩu trong hệ thống; tạm trú có thể là người ngoài (`guestName`). Các đăng ký của cùng một nhân khẩu không được chồng ngày.
 - Không xoá được căn còn hộ khẩu, hộ còn nhân khẩu (kể cả đã chuyển đi / đã mất), nhân khẩu còn đăng ký cư trú: khoá ngoại `ON DELETE RESTRICT`, API trả 409.
-- Mọi thao tác thêm / sửa / xoá hồ sơ dân cư (kể cả căn hộ) được ghi vào `residence_changes` trong cùng transaction: ảnh chụp trước/sau, người làm, thời điểm.
+- Mọi thao tác thêm / sửa / xoá hồ sơ dân cư (kể cả căn hộ) được ghi vào `residence_changes` trong cùng transaction: ảnh chụp trước/sau, người làm, thời điểm (`recordResidenceChange` trong `residence-changes.repository.ts`). Lịch sử của một hộ khẩu gồm cả thay đổi của các thành viên trong hộ.
 - Các quy tắc "kiểm tra rồi ghi" khoá dòng nhân khẩu bằng `SELECT … FOR UPDATE` để hai request đồng thời không cùng lọt qua.
 
 ### Lỗi

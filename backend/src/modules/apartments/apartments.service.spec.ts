@@ -1,6 +1,5 @@
 import { Prisma } from '../../generated/prisma/client.js';
 import { ErrorCode } from '../../common/errors/error-codes.js';
-import { actor, fakeHistory, fakeTx } from '../../testing/fakes.js';
 import {
   createApartmentSchema,
   updateApartmentSchema,
@@ -25,25 +24,19 @@ const row = {
   updatedAt: new Date('2026-01-01T00:00:00Z'),
 };
 
+const actorId = '00000000-0000-4000-8000-000000000002';
+
 describe('ApartmentsService', () => {
-  const tx = fakeTx();
   const repo = {
-    transaction: vi.fn((fn: (t: unknown) => unknown) => fn(tx)),
     create: vi.fn(),
     update: vi.fn(),
     delete: vi.fn(),
     findById: vi.fn(),
     list: vi.fn(),
   };
-  const history = fakeHistory();
-  const service = new ApartmentsService(repo as never, history as never);
+  const service = new ApartmentsService(repo as never);
 
-  beforeEach(() => {
-    vi.clearAllMocks();
-    repo.transaction.mockImplementation((fn: (t: unknown) => unknown) =>
-      fn(tx),
-    );
-  });
+  beforeEach(() => vi.resetAllMocks());
 
   it('maps a row to the response: Decimal area → number, dates → ISO', async () => {
     repo.findById.mockResolvedValue(row);
@@ -53,28 +46,6 @@ describe('ApartmentsService', () => {
     });
   });
 
-  it('records history in the same transaction as the write', async () => {
-    repo.create.mockResolvedValue(row);
-    const input = createApartmentSchema.parse({
-      code: 'a-101',
-      floor: 1,
-      area: 72.5,
-    });
-    await service.create(actor, input);
-    expect(repo.create).toHaveBeenCalledWith(
-      expect.objectContaining({ code: 'A-101' }),
-      tx,
-    );
-    expect(history.record).toHaveBeenCalledWith(
-      tx,
-      expect.objectContaining({
-        kind: 'apartments',
-        recordId: row.id,
-        actorId: actor.id,
-      }),
-    );
-  });
-
   it('maps a duplicate code to 409 APARTMENT_CODE_TAKEN', async () => {
     repo.create.mockRejectedValue(prismaError('P2002'));
     const input = createApartmentSchema.parse({
@@ -82,26 +53,28 @@ describe('ApartmentsService', () => {
       floor: 1,
       area: 72.5,
     });
-    await expect(service.create(actor, input)).rejects.toMatchObject({
+    await expect(service.create(input, actorId)).rejects.toMatchObject({
       code: ErrorCode.APARTMENT_CODE_TAKEN,
       status: 409,
     });
   });
 
-  it('answers 404 for a missing apartment on update and delete', async () => {
-    repo.findById.mockResolvedValue(null);
+  it('maps a missing apartment to 404 on update and delete', async () => {
+    repo.update.mockRejectedValue(prismaError('P2025'));
+    repo.delete.mockRejectedValue(prismaError('P2025'));
     await expect(
-      service.update(actor, row.id, { floor: 2 }),
-    ).rejects.toMatchObject({ code: ErrorCode.APARTMENT_NOT_FOUND });
-    await expect(service.remove(actor, row.id)).rejects.toMatchObject({
+      service.update(row.id, { floor: 2 }, actorId),
+    ).rejects.toMatchObject({
+      code: ErrorCode.APARTMENT_NOT_FOUND,
+    });
+    await expect(service.remove(row.id, actorId)).rejects.toMatchObject({
       code: ErrorCode.APARTMENT_NOT_FOUND,
     });
   });
 
-  it('refuses to delete an apartment that still has households (FK) with 409 APARTMENT_IN_USE', async () => {
-    repo.findById.mockResolvedValue(row);
+  it('refuses to delete an apartment that still has households with 409 APARTMENT_IN_USE', async () => {
     repo.delete.mockRejectedValue(prismaError('P2003'));
-    await expect(service.remove(actor, row.id)).rejects.toMatchObject({
+    await expect(service.remove(row.id, actorId)).rejects.toMatchObject({
       code: ErrorCode.APARTMENT_IN_USE,
       status: 409,
     });
@@ -121,26 +94,6 @@ describe('ApartmentsService', () => {
       pageSize: 20,
       totalPages: 3,
     });
-  });
-
-  it('checks the owner rule on the merged state when updating', async () => {
-    repo.findById.mockResolvedValue(row); // vacant, no owner
-    await expect(
-      service.update(actor, row.id, { status: 'rented' }),
-    ).rejects.toMatchObject({
-      code: ErrorCode.VALIDATION_FAILED,
-      errors: { ownerName: expect.any(String) },
-    });
-    expect(repo.update).not.toHaveBeenCalled();
-
-    repo.update.mockResolvedValue({
-      ...row,
-      status: 'rented',
-      ownerName: 'Ngô B',
-    });
-    await expect(
-      service.update(actor, row.id, { status: 'rented', ownerName: 'Ngô B' }),
-    ).resolves.toMatchObject({ status: 'rented' });
   });
 });
 
@@ -164,7 +117,7 @@ describe('apartment schemas', () => {
     });
   });
 
-  it('rejects more than 2 decimals, a fractional floor, an empty update and an occupied apartment without owner', () => {
+  it('rejects more than 2 decimals, a fractional floor and an empty update', () => {
     expect(
       createApartmentSchema.safeParse({ code: 'A', floor: 1, area: 1.234 })
         .success,
@@ -174,12 +127,37 @@ describe('apartment schemas', () => {
         .success,
     ).toBe(false);
     expect(updateApartmentSchema.safeParse({}).success).toBe(false);
-    const occupied = createApartmentSchema.safeParse({
+  });
+});
+
+describe('owner rule', () => {
+  const repo = { update: vi.fn(), findById: vi.fn() };
+  const service = new ApartmentsService(repo as never);
+
+  it('requires an owner when creating an occupied or rented apartment', () => {
+    const result = createApartmentSchema.safeParse({
       code: 'A',
       floor: 1,
       area: 50,
       status: 'occupied',
     });
-    expect(occupied.error?.issues[0]?.path).toEqual(['ownerName']);
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.path).toEqual(['ownerName']);
+  });
+
+  it('checks the merged state on update', async () => {
+    repo.update.mockImplementation(async (_id, input, _actorId, validate) => {
+      validate(row);
+      return { ...row, ...input };
+    });
+    await expect(
+      service.update(row.id, { status: 'rented' }, actorId),
+    ).rejects.toMatchObject({
+      code: ErrorCode.VALIDATION_FAILED,
+      errors: { ownerName: expect.any(String) },
+    });
+    await expect(
+      service.update(row.id, { status: 'rented', ownerName: 'Ngô B' }, actorId),
+    ).resolves.toMatchObject({ status: 'rented' });
   });
 });

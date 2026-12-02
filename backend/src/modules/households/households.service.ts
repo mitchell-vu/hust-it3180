@@ -14,8 +14,7 @@ import {
   type Paginated,
   paginate,
 } from '../../common/pagination/pagination.js';
-import { ResidenceHistoryService } from '../residence-history/residence-history.service.js';
-import type { AuthUser } from '../users/users.types.js';
+import { recordResidenceChange } from '../residence-changes/residence-changes.repository.js';
 import { toHouseholdResponse } from './households.mapper.js';
 import { HouseholdsRepository } from './households.repository.js';
 import type {
@@ -55,10 +54,7 @@ const mapWriteError = (error: unknown): never => {
 
 @Injectable()
 export class HouseholdsService {
-  constructor(
-    private readonly households: HouseholdsRepository,
-    private readonly history: ResidenceHistoryService,
-  ) {}
+  constructor(private readonly households: HouseholdsRepository) {}
 
   async list(
     query: ListHouseholdsQuery,
@@ -78,8 +74,8 @@ export class HouseholdsService {
   }
 
   async create(
-    actor: AuthUser,
     input: CreateHousehold,
+    actorId: string,
   ): Promise<HouseholdResponse> {
     return this.households
       .transaction(async (tx) => {
@@ -90,11 +86,11 @@ export class HouseholdsService {
             tx,
           ),
         );
-        await this.history.record(tx, {
+        await recordResidenceChange(tx, {
           kind: 'households',
           recordId: after.id,
           after,
-          actorId: actor.id,
+          actorId,
         });
         return after;
       })
@@ -102,9 +98,9 @@ export class HouseholdsService {
   }
 
   async update(
-    actor: AuthUser,
     id: string,
     input: UpdateHousehold,
+    actorId: string,
   ): Promise<HouseholdResponse> {
     return this.households
       .transaction(async (tx) => {
@@ -118,12 +114,12 @@ export class HouseholdsService {
         const after = toHouseholdResponse(
           await this.households.update(id, input, tx),
         );
-        await this.history.record(tx, {
+        await recordResidenceChange(tx, {
           kind: 'households',
           recordId: id,
           before,
           after,
-          actorId: actor.id,
+          actorId,
         });
         return after;
       })
@@ -131,17 +127,17 @@ export class HouseholdsService {
   }
 
   /** Hộ còn nhân khẩu (kể cả đã chuyển đi / đã mất) bị khoá ngoại chặn: 409 HOUSEHOLD_HAS_RESIDENTS. */
-  async remove(actor: AuthUser, id: string): Promise<void> {
+  async remove(id: string, actorId: string): Promise<void> {
     await this.households
       .transaction(async (tx) => {
         const current = await this.households.findById(id, tx);
         if (!current) throw householdNotFound();
         await this.households.delete(id, tx);
-        await this.history.record(tx, {
+        await recordResidenceChange(tx, {
           kind: 'households',
           recordId: id,
           before: toHouseholdResponse(current),
-          actorId: actor.id,
+          actorId,
         });
       })
       .catch(mapWriteError);

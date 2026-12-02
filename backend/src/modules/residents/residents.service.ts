@@ -15,8 +15,7 @@ import {
   type Paginated,
   paginate,
 } from '../../common/pagination/pagination.js';
-import { ResidenceHistoryService } from '../residence-history/residence-history.service.js';
-import type { AuthUser } from '../users/users.types.js';
+import { recordResidenceChange } from '../residence-changes/residence-changes.repository.js';
 import { toResidentResponse } from './residents.mapper.js';
 import { ResidentsRepository } from './residents.repository.js';
 import type {
@@ -56,10 +55,7 @@ const mapWriteError = (error: unknown): never => {
 
 @Injectable()
 export class ResidentsService {
-  constructor(
-    private readonly residents: ResidentsRepository,
-    private readonly history: ResidenceHistoryService,
-  ) {}
+  constructor(private readonly residents: ResidentsRepository) {}
 
   async list(query: ListResidentsQuery): Promise<Paginated<ResidentResponse>> {
     const { search, householdId, status, page, pageSize } = query;
@@ -77,8 +73,8 @@ export class ResidentsService {
   }
 
   async create(
-    actor: AuthUser,
     input: CreateResident,
+    actorId: string,
   ): Promise<ResidentResponse> {
     return this.residents
       .transaction(async (tx) => {
@@ -100,11 +96,11 @@ export class ResidentsService {
             tx,
           ),
         );
-        await this.history.record(tx, {
+        await recordResidenceChange(tx, {
           kind: 'residents',
           recordId: after.id,
           after,
-          actorId: actor.id,
+          actorId,
         });
         return after;
       })
@@ -116,9 +112,9 @@ export class ResidentsService {
    * thì đổi chủ hộ trước. Khoá dòng nhân khẩu để không race với việc chọn chủ hộ (HouseholdsService).
    */
   async update(
-    actor: AuthUser,
     id: string,
     input: UpdateResident,
+    actorId: string,
   ): Promise<ResidentResponse> {
     return this.residents
       .transaction(async (tx) => {
@@ -152,12 +148,12 @@ export class ResidentsService {
         const after = toResidentResponse(
           await this.residents.update(id, input, tx),
         );
-        await this.history.record(tx, {
+        await recordResidenceChange(tx, {
           kind: 'residents',
           recordId: id,
           before,
           after,
-          actorId: actor.id,
+          actorId,
         });
         return after;
       })
@@ -165,7 +161,7 @@ export class ResidentsService {
   }
 
   /** Không xoá chủ hộ (409 RESIDENT_IS_HEAD) hay người còn đăng ký cư trú (409 RESIDENT_HAS_STAYS). */
-  async remove(actor: AuthUser, id: string): Promise<void> {
+  async remove(id: string, actorId: string): Promise<void> {
     await this.residents
       .transaction(async (tx) => {
         await lockRow(tx, 'residents', id);
@@ -179,11 +175,11 @@ export class ResidentsService {
           );
         }
         await this.residents.delete(id, tx);
-        await this.history.record(tx, {
+        await recordResidenceChange(tx, {
           kind: 'residents',
           recordId: id,
           before: toResidentResponse(current),
-          actorId: actor.id,
+          actorId,
         });
       })
       .catch(mapWriteError);

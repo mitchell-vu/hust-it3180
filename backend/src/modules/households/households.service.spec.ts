@@ -1,6 +1,6 @@
 import { Prisma } from '../../generated/prisma/client.js';
 import { ErrorCode } from '../../common/errors/error-codes.js';
-import { actor, fakeHistory, fakeTx } from '../../testing/fakes.js';
+import { actorId, fakeTx } from '../../testing/fakes.js';
 import { HouseholdsService } from './households.service.js';
 
 const HOUSEHOLD_ID = '00000000-0000-4000-8000-000000000010';
@@ -28,8 +28,7 @@ describe('HouseholdsService', () => {
     update: vi.fn(),
     delete: vi.fn(),
   };
-  const history = fakeHistory();
-  const service = new HouseholdsService(repo as never, history as never);
+  const service = new HouseholdsService(repo as never);
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -51,7 +50,7 @@ describe('HouseholdsService', () => {
   it('rejects an unknown apartment with a field error', async () => {
     repo.apartmentExists.mockResolvedValue(false);
     await expect(
-      service.create(actor, { code: 'HK-009', apartmentId: row.apartmentId }),
+      service.create({ code: 'HK-009', apartmentId: row.apartmentId }, actorId),
     ).rejects.toMatchObject({
       code: ErrorCode.VALIDATION_FAILED,
       errors: { apartmentId: expect.any(String) },
@@ -68,7 +67,7 @@ describe('HouseholdsService', () => {
   ])('refuses %s as head', async (_label, found) => {
     resident.findUnique.mockResolvedValue(found);
     await expect(
-      service.update(actor, HOUSEHOLD_ID, { headId: RESIDENT_ID }),
+      service.update(HOUSEHOLD_ID, { headId: RESIDENT_ID }, actorId),
     ).rejects.toMatchObject({
       errors: { headId: expect.any(String) },
     });
@@ -87,16 +86,16 @@ describe('HouseholdsService', () => {
       head: { name: 'Nguyễn Minh An' },
     });
     await expect(
-      service.update(actor, HOUSEHOLD_ID, { headId: RESIDENT_ID }),
+      service.update(HOUSEHOLD_ID, { headId: RESIDENT_ID }, actorId),
     ).resolves.toMatchObject({ headName: 'Nguyễn Minh An' });
-    expect(history.record).toHaveBeenCalledWith(
-      tx,
-      expect.objectContaining({
+    expect(tx.residenceChange.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
         kind: 'households',
+        actorId,
         before: expect.any(Object),
         after: expect.any(Object),
       }),
-    );
+    });
   });
 
   it('maps duplicate code to 409 and a household with residents to 409 HOUSEHOLD_HAS_RESIDENTS', async () => {
@@ -107,7 +106,7 @@ describe('HouseholdsService', () => {
       }),
     );
     await expect(
-      service.create(actor, { code: 'HK-001', apartmentId: row.apartmentId }),
+      service.create({ code: 'HK-001', apartmentId: row.apartmentId }, actorId),
     ).rejects.toMatchObject({
       code: ErrorCode.HOUSEHOLD_CODE_TAKEN,
     });
@@ -117,7 +116,7 @@ describe('HouseholdsService', () => {
         clientVersion: 'test',
       }),
     );
-    await expect(service.remove(actor, HOUSEHOLD_ID)).rejects.toMatchObject({
+    await expect(service.remove(HOUSEHOLD_ID, actorId)).rejects.toMatchObject({
       code: ErrorCode.HOUSEHOLD_HAS_RESIDENTS,
       status: 409,
     });

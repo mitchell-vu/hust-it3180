@@ -11,6 +11,7 @@ import {
   Query,
 } from '@nestjs/common';
 import { CurrentUser } from '@nestjs/authentication';
+import type { AuthUser } from '../users/users.types.js';
 import { Can } from '@nestjs/authorization';
 import {
   ApiBearerAuth,
@@ -21,7 +22,6 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { uuidParamSchema } from '../../common/validation/validation.js';
-import type { AuthUser } from '../users/users.types.js';
 import { ApartmentPolicy } from './apartments.policy.js';
 import {
   apartmentListResponseSchema,
@@ -67,10 +67,10 @@ export class ApartmentsController {
   @ApiOperation({ summary: 'Thêm căn hộ (mã căn không được trùng)' })
   @ApiCreatedResponse({ standardSchema: apartmentResponseSchema })
   create(
-    @CurrentUser() actor: AuthUser,
     @Body({ schema: createApartmentSchema }) body: CreateApartment,
+    @CurrentUser() actor: AuthUser,
   ) {
-    return this.apartments.create(actor, body);
+    return this.apartments.create(body, actor.id);
   }
 
   @Patch(':id')
@@ -78,22 +78,22 @@ export class ApartmentsController {
   @ApiOperation({ summary: 'Sửa căn hộ (gửi trường nào sửa trường đó)' })
   @ApiOkResponse({ standardSchema: apartmentResponseSchema })
   update(
-    @CurrentUser() actor: AuthUser,
     @Param('id', { schema: uuidParamSchema }) id: string,
     @Body({ schema: updateApartmentSchema }) body: UpdateApartment,
+    @CurrentUser() actor: AuthUser,
   ) {
-    return this.apartments.update(actor, id, body);
+    return this.apartments.update(id, body, actor.id);
   }
 
   @Delete(':id')
   @Can(ApartmentPolicy, 'manage')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiOperation({ summary: 'Xoá căn hộ (409 nếu căn còn hộ khẩu)' })
+  @ApiOperation({ summary: 'Xoá căn hộ' })
   @ApiNoContentResponse()
   async remove(
-    @CurrentUser() actor: AuthUser,
     @Param('id', { schema: uuidParamSchema }) id: string,
+    @CurrentUser() actor: AuthUser,
   ) {
-    await this.apartments.remove(actor, id);
+    await this.apartments.remove(id, actor.id);
   }
 }

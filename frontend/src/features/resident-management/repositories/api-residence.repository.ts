@@ -205,7 +205,7 @@ export class ApiResidenceRepository implements ResidenceRepository {
     }
 
     async history(kind: ResidenceKind, id: string): Promise<ResidenceHistoryEntry[]> {
-        const changes = await fetchAllPages<ResidenceChangeDto>("/residence-history", { kind, recordId: id });
+        const changes = await fetchAllPages<ResidenceChangeDto>("/residence-changes", { kind, recordId: id });
         return changes.map((change) => ({ id: change.id, at: change.at, change: toChange(change) }));
     }
 }

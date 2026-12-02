@@ -100,7 +100,7 @@ Backend chỉ nhận request từ các origin trong `CORS_ORIGINS` của `backen
 - Token lưu ở `tokenStore`: "Ghi nhớ 30 ngày" → localStorage, không → sessionStorage. Hạn thật của phiên do backend quyết định.
 - Lỗi backend có dạng `{ code, message, errors? }`. Repository dùng `translateApiError()` đổi `code` sang lỗi của feature (`INVALID_CREDENTIALS` → `InvalidCredentialsError`…) và `errors` sang `ValidationError` (lỗi dưới từng ô nhập), nên ViewModel giữ nguyên `instanceof` như cũ.
 - Model của màn dân cư giữ mọi trường dạng chuỗi (form dùng chung); `ApiResidenceRepository` đổi sang số / null / tên trường của API (`owner` ↔ `ownerName`, `start` ↔ `startDate`…).
-- Lịch sử thay đổi của một hồ sơ tải riêng khi mở hồ sơ (`GET /residence-history`), không tải cùng danh sách.
+- Lịch sử thay đổi của một hồ sơ tải riêng khi mở hồ sơ (`GET /residence-changes`), không tải cùng danh sách.
 - Quên mật khẩu: backend không cho biết email có tồn tại không, nên màn hình luôn sang bước nhập OTP.
 
 Chuyển nốt một feature sang API: viết `Api<Tên>Repository implements <Tên>Repository`, đổi một dòng trong `<feature>.container.ts`, xoá mock tương ứng.

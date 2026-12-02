@@ -21,7 +21,6 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { uuidParamSchema } from '../../common/validation/validation.js';
-import { ResidencePolicy } from '../residence-history/residence.policy.js';
 import type { AuthUser } from '../users/users.types.js';
 import {
   type CreateResident,
@@ -34,6 +33,7 @@ import {
   updateResidentSchema,
 } from './residents.schemas.js';
 import { ResidentsService } from './residents.service.js';
+import { ResidentPolicy } from './residents.policy.js';
 
 @ApiTags('Residents')
 @ApiBearerAuth()
@@ -42,7 +42,7 @@ export class ResidentsController {
   constructor(private readonly residents: ResidentsService) {}
 
   @Get()
-  @Can(ResidencePolicy, 'read')
+  @Can(ResidentPolicy, 'read')
   @ApiOperation({
     summary:
       'Danh sách nhân khẩu (tìm không dấu theo tên/CCCD/SĐT, lọc theo hộ khẩu, trạng thái)',
@@ -53,7 +53,7 @@ export class ResidentsController {
   }
 
   @Get(':id')
-  @Can(ResidencePolicy, 'read')
+  @Can(ResidentPolicy, 'read')
   @ApiOperation({ summary: 'Chi tiết nhân khẩu' })
   @ApiOkResponse({ standardSchema: residentResponseSchema })
   findOne(@Param('id', { schema: uuidParamSchema }) id: string) {
@@ -61,7 +61,7 @@ export class ResidentsController {
   }
 
   @Post()
-  @Can(ResidencePolicy, 'manage')
+  @Can(ResidentPolicy, 'manage')
   @ApiOperation({
     summary: 'Thêm nhân khẩu vào một hộ (CCCD không được trùng)',
   })
@@ -70,11 +70,11 @@ export class ResidentsController {
     @CurrentUser() actor: AuthUser,
     @Body({ schema: createResidentSchema }) body: CreateResident,
   ) {
-    return this.residents.create(actor, body);
+    return this.residents.create(body, actor.id);
   }
 
   @Patch(':id')
-  @Can(ResidencePolicy, 'manage')
+  @Can(ResidentPolicy, 'manage')
   @ApiOperation({
     summary:
       'Sửa nhân khẩu; chủ hộ không được chuyển hộ / đổi trạng thái khi chưa đổi chủ hộ',
@@ -85,11 +85,11 @@ export class ResidentsController {
     @Param('id', { schema: uuidParamSchema }) id: string,
     @Body({ schema: updateResidentSchema }) body: UpdateResident,
   ) {
-    return this.residents.update(actor, id, body);
+    return this.residents.update(id, body, actor.id);
   }
 
   @Delete(':id')
-  @Can(ResidencePolicy, 'manage')
+  @Can(ResidentPolicy, 'manage')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({
     summary:
@@ -100,6 +100,6 @@ export class ResidentsController {
     @CurrentUser() actor: AuthUser,
     @Param('id', { schema: uuidParamSchema }) id: string,
   ) {
-    await this.residents.remove(actor, id);
+    await this.residents.remove(id, actor.id);
   }
 }

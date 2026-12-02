@@ -1,5 +1,5 @@
 import { ErrorCode } from '../../common/errors/error-codes.js';
-import { actor, fakeHistory, fakeTx } from '../../testing/fakes.js';
+import { actorId, fakeTx } from '../../testing/fakes.js';
 import { createStaySchema } from './stays.schemas.js';
 import { StaysService } from './stays.service.js';
 
@@ -54,8 +54,7 @@ describe('StaysService', () => {
     create: vi.fn(),
     update: vi.fn(),
   };
-  const history = fakeHistory();
-  const service = new StaysService(repo as never, history as never);
+  const service = new StaysService(repo as never);
   const stayRow = (overrides: Record<string, unknown> = {}) => ({
     id: '00000000-0000-4000-8000-000000000030',
     type: 'absence',
@@ -88,7 +87,7 @@ describe('StaysService', () => {
       type: 'absence',
       residentId: RESIDENT_ID,
     });
-    await expect(service.create(actor, input)).rejects.toMatchObject({
+    await expect(service.create(input, actorId)).rejects.toMatchObject({
       code: ErrorCode.STAY_OVERLAP,
       status: 409,
     });
@@ -103,7 +102,7 @@ describe('StaysService', () => {
       residentId: RESIDENT_ID,
       guestName: 'X',
     });
-    await service.create(actor, input);
+    await service.create(input, actorId);
     expect(repo.create).toHaveBeenCalledWith(
       expect.objectContaining({ guestName: null, guestIdentity: null }),
       tx,
@@ -113,14 +112,14 @@ describe('StaysService', () => {
   it('validates the merged stay on update and excludes itself from the overlap check', async () => {
     repo.findById.mockResolvedValue(stayRow());
     await expect(
-      service.update(actor, stayRow().id, { residentId: null }),
+      service.update(stayRow().id, { residentId: null }, actorId),
     ).rejects.toMatchObject({
       errors: { residentId: expect.any(String) },
     });
 
     repo.update.mockResolvedValue(stayRow({ address: 'Huế' }));
     await expect(
-      service.update(actor, stayRow().id, { address: 'Huế' }),
+      service.update(stayRow().id, { address: 'Huế' }, actorId),
     ).resolves.toMatchObject({
       address: 'Huế',
       startDate: '2026-12-01',

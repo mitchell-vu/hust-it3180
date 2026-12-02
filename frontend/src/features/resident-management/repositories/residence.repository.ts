@@ -6,7 +6,7 @@ import type { ResidenceDraft, ResidenceHistoryEntry, ResidenceKind, ResidenceRec
  *   POST   /<kind>          → save (không có id)
  *   PATCH  /<kind>/:id      → save (có id)
  *   DELETE /<kind>/:id      → remove
- *   GET    /residence-history?kind=&recordId=                → history
+ *   GET    /residence-changes?kind=&recordId=                → history
  */
 export interface ResidenceRepository {
     list(): Promise<ResidenceSnapshot>;

@@ -9,8 +9,7 @@ import {
   type Paginated,
   paginate,
 } from '../../common/pagination/pagination.js';
-import { ResidenceHistoryService } from '../residence-history/residence-history.service.js';
-import type { AuthUser } from '../users/users.types.js';
+import { recordResidenceChange } from '../residence-changes/residence-changes.repository.js';
 import { toStayResponse } from './stays.mapper.js';
 import { type StayData, StaysRepository } from './stays.repository.js';
 import {
@@ -34,10 +33,7 @@ const normalize = (data: StayData): StayData =>
 
 @Injectable()
 export class StaysService {
-  constructor(
-    private readonly stays: StaysRepository,
-    private readonly history: ResidenceHistoryService,
-  ) {}
+  constructor(private readonly stays: StaysRepository) {}
 
   async list(query: ListStaysQuery): Promise<Paginated<StayResponse>> {
     const { type, residentId, activeOn, page, pageSize } = query;
@@ -54,7 +50,7 @@ export class StaysService {
     return toStayResponse(stay);
   }
 
-  async create(actor: AuthUser, input: CreateStay): Promise<StayResponse> {
+  async create(input: CreateStay, actorId: string): Promise<StayResponse> {
     return this.stays.transaction(async (tx) => {
       const data = normalize({
         type: input.type,
@@ -68,11 +64,11 @@ export class StaysService {
       });
       await this.assertResidentAvailable(tx, data);
       const after = toStayResponse(await this.stays.create(data, tx));
-      await this.history.record(tx, {
+      await recordResidenceChange(tx, {
         kind: 'stays',
         recordId: after.id,
         after,
-        actorId: actor.id,
+        actorId,
       });
       return after;
     });
@@ -80,9 +76,9 @@ export class StaysService {
 
   /** Body chỉ có một phần: gộp với bản hiện tại rồi kiểm tra lại toàn bộ quy tắc. */
   async update(
-    actor: AuthUser,
     id: string,
     input: UpdateStay,
+    actorId: string,
   ): Promise<StayResponse> {
     return this.stays.transaction(async (tx) => {
       const current = await this.stays.findById(id, tx);
@@ -105,27 +101,27 @@ export class StaysService {
 
       const before = toStayResponse(current);
       const after = toStayResponse(await this.stays.update(id, data, tx));
-      await this.history.record(tx, {
+      await recordResidenceChange(tx, {
         kind: 'stays',
         recordId: id,
         before,
         after,
-        actorId: actor.id,
+        actorId,
       });
       return after;
     });
   }
 
-  async remove(actor: AuthUser, id: string): Promise<void> {
+  async remove(id: string, actorId: string): Promise<void> {
     await this.stays.transaction(async (tx) => {
       const current = await this.stays.findById(id, tx);
       if (!current) throw stayNotFound();
       await this.stays.delete(id, tx);
-      await this.history.record(tx, {
+      await recordResidenceChange(tx, {
         kind: 'stays',
         recordId: id,
         before: toStayResponse(current),
-        actorId: actor.id,
+        actorId,
       });
     });
   }

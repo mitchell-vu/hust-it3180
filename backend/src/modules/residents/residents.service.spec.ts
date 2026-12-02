@@ -1,5 +1,5 @@
 import { ErrorCode } from '../../common/errors/error-codes.js';
-import { actor, fakeHistory, fakeTx } from '../../testing/fakes.js';
+import { actorId, fakeTx } from '../../testing/fakes.js';
 import { createResidentSchema } from './residents.schemas.js';
 import { ResidentsService } from './residents.service.js';
 
@@ -33,8 +33,7 @@ describe('ResidentsService', () => {
     delete: vi.fn(),
     create: vi.fn(),
   };
-  const history = fakeHistory();
-  const service = new ResidentsService(repo as never, history as never);
+  const service = new ResidentsService(repo as never);
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -56,10 +55,14 @@ describe('ResidentsService', () => {
   it('keeps the head in their household and active', async () => {
     repo.findById.mockResolvedValue(row({ headOf: { id: HOUSEHOLD_ID } }));
     await expect(
-      service.update(actor, ID, {
-        householdId: '00000000-0000-4000-8000-000000000011',
-        status: 'moved',
-      }),
+      service.update(
+        ID,
+        {
+          householdId: '00000000-0000-4000-8000-000000000011',
+          status: 'moved',
+        },
+        actorId,
+      ),
     ).rejects.toMatchObject({
       code: ErrorCode.VALIDATION_FAILED,
       errors: { householdId: expect.any(String), status: expect.any(String) },
@@ -76,9 +79,13 @@ describe('ResidentsService', () => {
       }),
     );
     await expect(
-      service.update(actor, ID, {
-        householdId: '00000000-0000-4000-8000-000000000011',
-      }),
+      service.update(
+        ID,
+        {
+          householdId: '00000000-0000-4000-8000-000000000011',
+        },
+        actorId,
+      ),
     ).resolves.toMatchObject({
       householdCode: 'HK-002',
     });
@@ -86,7 +93,7 @@ describe('ResidentsService', () => {
 
   it('refuses to delete the head', async () => {
     repo.findById.mockResolvedValue(row({ headOf: { id: HOUSEHOLD_ID } }));
-    await expect(service.remove(actor, ID)).rejects.toMatchObject({
+    await expect(service.remove(ID, actorId)).rejects.toMatchObject({
       code: ErrorCode.RESIDENT_IS_HEAD,
       status: 409,
     });

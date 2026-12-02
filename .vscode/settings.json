@@ -1,8 +1,10 @@
 {
   "cSpell.words": [
+    "bluemoon",
     "Dismissable",
     "Pressable",
-    "untitledui"
+    "untitledui",
+    "Vite"
   ],
   "editor.defaultFormatter": "esbenp.prettier-vscode",
   "editor.formatOnSave": true,
