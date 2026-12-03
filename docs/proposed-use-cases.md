@@ -1,8 +1,21 @@
 # Use case đề xuất cho các tính năng mở rộng
 
-Các use case dưới đây là **đề xuất**, chưa có trong mã nguồn. Mã được đánh tiếp sau UC-16, là các use case đã triển khai của phiên bản 1.0 và 2.0 theo [đề bài](requirements.md). Khi một use case được triển khai, chuyển nó sang bảng đặc tả use case chính và bảng đối chiếu chức năng của báo cáo.
+Các use case dưới đây ban đầu là **đề xuất** và nay đã có trong mã nguồn (bảng ngay dưới). Mã được đánh tiếp sau UC-16, là các use case đã triển khai của phiên bản 1.0 và 2.0 theo [đề bài](requirements.md). Khi một use case được triển khai, chuyển nó sang bảng đặc tả use case chính và bảng đối chiếu chức năng của báo cáo.
 
-**Đã triển khai:** UC-19 (in biên lai: `GET /fees/:id/payments/:paymentId/receipt`, cột `fee_payments.receipt_no`) và UC-21 (khoảng kỳ `fromPeriod`, `toPeriod` cho `GET /reports/apartments/:apartmentId`, tab "Theo căn hộ" của màn Thống kê).
+**Đã triển khai đủ UC-17 → UC-26:**
+
+| Use case | Backend | Frontend |
+| --- | --- | --- |
+| UC-17 Gửi thông báo thu phí | `POST /fees/:id/notices/send` (`kind: notice`), bảng `fee_notices`, `MailService.sendFeeNotice` (bản console, chưa có SMTP) | Màn "Thông báo phí", nút "Gửi thông báo" |
+| UC-18 Lập phiếu thông báo | `GET /fees/:id/notices` (cả đợt hoặc `apartmentId`) | "Xem phiếu", "In n phiếu" (mỗi căn một trang in) |
+| UC-19 In biên lai | `GET /fees/:id/payments/:paymentId/receipt`, cột `fee_payments.receipt_no` | Màn Thu phí và tab Đối soát |
+| UC-20 Đối soát theo ngày thu | `GET /reports/payments?from=&to=&type=` (ngày theo giờ Việt Nam, tối đa 366 ngày) | Tab "Đối soát" của màn Thống kê, xuất CSV |
+| UC-21 Lịch sử thu phí của hộ | `fromPeriod`, `toPeriod` cho `GET /reports/apartments/:apartmentId` | Tab "Theo căn hộ" |
+| UC-22 Nhập căn hộ từ tệp | `POST /imports/apartments` (`dryRun` kiểm tra, rồi lưu dòng hợp lệ) | Nút "Nhập từ tệp" màn Căn hộ, tệp mẫu `samples/can-ho-mau.csv` |
+| UC-23 Nhập hộ khẩu, nhân khẩu | `POST /imports/households` (mỗi hộ đúng một chủ hộ, hộ có dòng lỗi thì bỏ cả hộ, ghi lịch sử biến động) | Nút "Nhập từ tệp" màn Hộ khẩu, tệp mẫu `samples/ho-khau-mau.csv` |
+| UC-24 Nhắc nợ quá hạn | `POST /fees/:id/notices/send` (`kind: reminder`, chỉ căn quá hạn), đếm số lần đã nhắc | Nút "Nhắc nợ quá hạn", cột "Đã báo · nhắc" |
+| UC-25 Mã QR thanh toán | `GET/PUT /settings/payment` (bảng `payment_settings`), mã VietQR (EMVCo, CRC-16) sinh tại máy chủ, nội dung chuyển khoản `BM<10 hex> <mã căn>` | "Tài khoản nhận tiền", QR trên phiếu |
+| UC-26 Ghi nhận thanh toán trực tuyến | `POST /payments/webhook` (HMAC-SHA256, `PAYMENT_WEBHOOK_SECRET`, không ghi trùng `externalId`), bảng `online_payments`, `GET /online-payments`, gán căn / bỏ qua | Tab "Thanh toán trực tuyến"; giả lập cổng: `npm run payment:simulate -- <số tiền> "<nội dung>"` |
 
 ## Tác nhân bổ sung
 

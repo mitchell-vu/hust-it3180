@@ -1,6 +1,7 @@
 import { translateApiError } from "@/core/http/api-error";
 import { httpClient } from "@/core/http/http-client";
 import { type Paginated, fetchAllPages } from "@/core/http/paginate-all";
+import type { ImportKind, ImportResult } from "../models/residence-import.model";
 import type {
     Apartment,
     Household,
@@ -255,5 +256,13 @@ export class ApiResidenceRepository implements ResidenceRepository {
     async history(kind: ResidenceKind, id: string): Promise<ResidenceHistoryEntry[]> {
         const changes = await fetchAllPages<ResidenceChangeDto>("/residence-changes", { kind, recordId: id });
         return changes.map((change) => ({ id: change.id, at: change.at, change: toChange(change) }));
+    }
+
+    async importCsv(kind: ImportKind, csv: string, dryRun: boolean): Promise<ImportResult> {
+        const dto = await httpClient
+            .post<Omit<ImportResult, "households"> & { households: number | null }>(`/imports/${kind}`, { csv, dryRun })
+            .catch(translateApiError());
+        const { households, ...rest } = dto;
+        return { ...rest, ...(households !== null && { households }) };
     }
 }

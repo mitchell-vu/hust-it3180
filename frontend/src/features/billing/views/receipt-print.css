@@ -20,3 +20,14 @@
         margin: 0;
     }
 }
+
+/* Phiếu thông báo (UC-18): mỗi căn một trang khi in cả đợt. */
+@media print {
+    .notice-print-page {
+        break-after: page;
+    }
+
+    .notice-print-page:last-child {
+        break-after: auto;
+    }
+}

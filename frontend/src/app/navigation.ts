@@ -1,7 +1,7 @@
 import type { FC } from "react";
-import { BarChartSquare02, Building07, Car01, CoinsHand, HomeLine, Passport, ReceiptCheck, UserCircle, Users01 } from "@untitledui/icons";
+import { BarChartSquare02, Building07, Car01, CoinsHand, HomeLine, Mail01, Passport, ReceiptCheck, UserCircle, Users01 } from "@untitledui/icons";
 import type { Permission } from "@/features/auth";
-import { COLLECTIONS_PATH, FEES_PATH, REPORTS_PATH } from "@/features/billing";
+import { COLLECTIONS_PATH, FEES_PATH, NOTICES_PATH, REPORTS_PATH } from "@/features/billing";
 import { APARTMENTS_PATH, HOUSEHOLDS_PATH, RESIDENCY_PATH, RESIDENTS_PATH, VEHICLES_PATH } from "@/features/resident-management";
 import { USER_MANAGEMENT_PATH } from "@/features/user-management";
 
@@ -86,6 +86,13 @@ export const NAV_GROUPS: AppNavGroup[] = [
                 icon: CoinsHand,
                 permission: "fees.manage",
                 description: "Ghi nhận các hộ gia đình nộp tiền theo từng đợt thu.",
+            },
+            {
+                label: "Thông báo phí",
+                href: NOTICES_PATH,
+                icon: Mail01,
+                permission: "fees.manage",
+                description: "Phiếu thông báo kèm mã VietQR, email thông báo / nhắc nợ, thanh toán trực tuyến.",
             },
             {
                 label: "Thống kê",

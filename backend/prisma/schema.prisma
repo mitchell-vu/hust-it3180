@@ -311,6 +311,7 @@ model FeeCharge {
   fee       Fee          @relation(fields: [feeId], references: [id], onDelete: Cascade)
   apartment Apartment    @relation(fields: [apartmentId], references: [id], onDelete: Restrict)
   payments  FeePayment[]
+  notices   FeeNotice[]
 
   @@unique([feeId, apartmentId])
   @@index([apartmentId])
@@ -319,24 +320,128 @@ model FeeCharge {
 
 /// Một lần nộp tiền. Nhập nhầm thì huỷ kèm lý do (voidedAt), không xoá, và không còn tính vào số đã thu.
 model FeePayment {
-  id            String    @id @default(uuid()) @db.Uuid
+  id            String        @id @default(uuid()) @db.Uuid
   /// Không xoá được dòng phải thu (và đợt thu) đã có giao dịch (Restrict).
-  chargeId      String    @map("charge_id") @db.Uuid
+  chargeId      String        @map("charge_id") @db.Uuid
   /// Số biên lai, tăng dần theo thứ tự ghi nhận; giao dịch đã huỷ vẫn giữ số.
-  receiptNo     Int       @unique @default(autoincrement()) @map("receipt_no")
+  receiptNo     Int           @unique @default(autoincrement()) @map("receipt_no")
   amount        Int
-  payerName     String    @map("payer_name") @db.VarChar(80)
-  note          String?   @db.VarChar(200)
-  paidAt        DateTime  @default(now()) @map("paid_at") @db.Timestamptz(3)
-  collectedById String    @map("collected_by_id") @db.Uuid
-  voidedAt      DateTime? @map("voided_at") @db.Timestamptz(3)
-  voidReason    String?   @map("void_reason") @db.VarChar(200)
-  voidedById    String?   @map("voided_by_id") @db.Uuid
+  payerName     String        @map("payer_name") @db.VarChar(80)
+  note          String?       @db.VarChar(200)
+  paidAt        DateTime      @default(now()) @map("paid_at") @db.Timestamptz(3)
+  /// Người ghi nhận. Null với giao dịch hệ thống tự ghi từ thanh toán trực tuyến.
+  collectedById String?       @map("collected_by_id") @db.Uuid
+  source        PaymentSource @default(manual)
+  voidedAt      DateTime?     @map("voided_at") @db.Timestamptz(3)
+  voidReason    String?       @map("void_reason") @db.VarChar(200)
+  voidedById    String?       @map("voided_by_id") @db.Uuid
 
-  charge FeeCharge @relation(fields: [chargeId], references: [id], onDelete: Restrict)
+  charge        FeeCharge      @relation(fields: [chargeId], references: [id], onDelete: Restrict)
+  onlinePayment OnlinePayment?
 
   @@index([chargeId, paidAt])
+  @@index([paidAt])
   @@map("fee_payments")
+}
+
+enum PaymentSource {
+  /// Kế toán ghi nhận tại quầy (tiền mặt, chuyển khoản tự đối chiếu).
+  manual
+  /// Ghi tự động từ thông báo của cổng thanh toán / ngân hàng.
+  online
+
+  @@map("payment_source")
+}
+
+/**
+ * ---------- Thông báo thu phí, nhắc nợ ----------
+ */
+
+enum FeeNoticeKind {
+  notice
+  reminder
+
+  @@map("fee_notice_kind")
+}
+
+enum FeeNoticeStatus {
+  sent
+  failed
+  /// Không gửi được vì hộ chưa có email.
+  skipped
+
+  @@map("fee_notice_status")
+}
+
+/// Một lần gửi thông báo thu phí hoặc nhắc nợ cho một căn trong một đợt thu.
+model FeeNotice {
+  id        String          @id @default(uuid()) @db.Uuid
+  chargeId  String          @map("charge_id") @db.Uuid
+  kind      FeeNoticeKind
+  status    FeeNoticeStatus
+  /// Email nhận (chủ hộ); null khi bỏ qua vì không có email.
+  email     String?         @db.VarChar(254)
+  /// Số tiền còn phải thu tại lúc gửi.
+  remaining Int
+  error     String?         @db.VarChar(200)
+  sentById  String          @map("sent_by_id") @db.Uuid
+  sentAt    DateTime        @default(now()) @map("sent_at") @db.Timestamptz(3)
+
+  charge FeeCharge @relation(fields: [chargeId], references: [id], onDelete: Cascade)
+
+  @@index([chargeId, sentAt])
+  @@map("fee_notices")
+}
+
+/**
+ * ---------- Thanh toán trực tuyến ----------
+ */
+
+/// Tài khoản ngân hàng nhận tiền, dùng để sinh mã VietQR. Một bản ghi duy nhất (id = 1).
+model PaymentSettings {
+  id          Int      @id
+  /// Mã BIN 6 số của ngân hàng theo NAPAS (ví dụ 970436 = Vietcombank).
+  bankBin     String   @map("bank_bin") @db.VarChar(6)
+  bankName    String   @map("bank_name") @db.VarChar(100)
+  accountNo   String   @map("account_no") @db.VarChar(19)
+  accountName String   @map("account_name") @db.VarChar(100)
+  updatedById String?  @map("updated_by_id") @db.Uuid
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("payment_settings")
+}
+
+enum OnlinePaymentStatus {
+  /// Đã tự ghi thành giao dịch nộp tiền.
+  matched
+  /// Không khớp được (sai nội dung, vượt số còn phải thu…): chờ kế toán xử lý.
+  unmatched
+  /// Kế toán xác nhận không phải tiền thu phí.
+  ignored
+
+  @@map("online_payment_status")
+}
+
+/// Một giao dịch chuyển khoản do cổng thanh toán / ngân hàng báo về.
+model OnlinePayment {
+  id          String              @id @default(uuid()) @db.Uuid
+  /// Mã giao dịch của cổng thanh toán; trùng thì bỏ qua (cổng có thể gửi lại).
+  externalId  String              @unique @map("external_id") @db.VarChar(100)
+  amount      Int
+  content     String              @db.VarChar(500)
+  paidAt      DateTime            @map("paid_at") @db.Timestamptz(3)
+  receivedAt  DateTime            @default(now()) @map("received_at") @db.Timestamptz(3)
+  status      OnlinePaymentStatus
+  /// Lý do chưa khớp, hoặc ghi chú khi kế toán xử lý.
+  note        String?             @db.VarChar(200)
+  paymentId   String?             @unique @map("payment_id") @db.Uuid
+  handledById String?             @map("handled_by_id") @db.Uuid
+  handledAt   DateTime?           @map("handled_at") @db.Timestamptz(3)
+
+  payment FeePayment? @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+
+  @@index([status, receivedAt])
+  @@map("online_payments")
 }
 
 /**

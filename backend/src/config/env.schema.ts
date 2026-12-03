@@ -24,6 +24,11 @@ export const envSchema = z.object({
     ),
   /** Bật Swagger UI ở /docs. Mặc định bật ngoài production. */
   SWAGGER_ENABLED: z.stringbool().optional(),
+  /** Khoá HMAC dùng chung với cổng thanh toán (UC-26). Bỏ trống = tắt endpoint nhận kết quả thanh toán. */
+  PAYMENT_WEBHOOK_SECRET: z
+    .string()
+    .min(16, 'PAYMENT_WEBHOOK_SECRET phải dài ít nhất 16 ký tự')
+    .optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;

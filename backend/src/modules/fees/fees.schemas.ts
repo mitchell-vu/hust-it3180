@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { FeeType } from '../../generated/prisma/enums.js';
+import { FeeType, PaymentSource } from '../../generated/prisma/enums.js';
 import type { FieldErrors } from '../../common/errors/app.exception.js';
 import {
   paginatedSchema,
@@ -194,6 +194,8 @@ export const paymentResponseSchema = z.object({
   /** Số biên lai, tăng dần theo thứ tự ghi nhận. */
   receiptNo: z.number().int(),
   chargeId: z.uuid(),
+  /** manual: kế toán ghi nhận; online: tự ghi từ thanh toán trực tuyến. */
+  source: z.enum(PaymentSource),
   apartmentId: z.uuid(),
   amount: z.number().int(),
   payerName: z.string(),
