@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1020 775" role="img" aria-label="Mock-up bốn màn hình BlueMoon">
+<title>Mock-up các màn hình nghiệp vụ BlueMoon</title>
+<style>text{font-family:Arial,sans-serif;fill:#172b4d}.heading{font-weight:bold;font-size:21px}.small{font-size:13px}.strong{font-size:13px;font-weight:bold}.action{fill:white;font-size:13px;font-weight:bold}</style>
+<rect width="1020" height="775" fill="#edf2f8"/>
+<rect x="17" y="17" width="482" height="357" fill="#fff" stroke="#b9c7d8" rx="12"/>
+<rect x="29" y="29" width="110" height="333" fill="#eaf2ff" stroke="none" rx="5"/>
+<text x="40" y="54" class="strong">BlueMoon</text>
+<rect x="35" y="70" width="98" height="27" fill="#cfdeff" stroke="none" rx="5"/>
+<text x="43" y="88" class="strong">Tài khoản</text>
+<text x="43" y="122" class="small">Khoản thu</text>
+<text x="43" y="156" class="small">Thu phí</text>
+<text x="43" y="190" class="small">Thống kê</text>
+<text x="157" y="57" class="heading">Cấp tài khoản</text>
+<text x="157" y="91" class="strong">Họ và tên</text>
+<rect x="157" y="98" width="320" height="27" fill="#fbfcfe" stroke="#bdc9d9" rx="5"/>
+<text x="167" y="116" class="small">Nguyễn Minh An</text>
+<text x="157" y="146" class="strong">Email</text>
+<rect x="157" y="153" width="320" height="27" fill="#fbfcfe" stroke="#bdc9d9" rx="5"/>
+<text x="167" y="171" class="small">an@example.test</text>
+<text x="157" y="201" class="strong">Mật khẩu tạm</text>
+<rect x="157" y="208" width="320" height="27" fill="#fbfcfe" stroke="#bdc9d9" rx="5"/>
+<text x="167" y="226" class="small">••••••••••</text>
+<text x="157" y="256" class="strong">Vai trò</text>
+<rect x="157" y="263" width="320" height="27" fill="#fbfcfe" stroke="#bdc9d9" rx="5"/>
+<text x="167" y="281" class="small">Kế toán</text>
+<rect x="157" y="314" width="155" height="30" fill="#23497e" stroke="none" rx="5"/>
+<text x="168" y="334" class="action">Tạo tài khoản</text>
+<rect x="519" y="17" width="482" height="357" fill="#fff" stroke="#b9c7d8" rx="12"/>
+<rect x="531" y="29" width="110" height="333" fill="#eaf2ff" stroke="none" rx="5"/>
+<text x="542" y="54" class="strong">BlueMoon</text>
+<text x="545" y="88" class="small">Tài khoản</text>
+<rect x="537" y="104" width="98" height="27" fill="#cfdeff" stroke="none" rx="5"/>
+<text x="545" y="122" class="strong">Khoản thu</text>
+<text x="545" y="156" class="small">Thu phí</text>
+<text x="545" y="190" class="small">Thống kê</text>
+<text x="659" y="57" class="heading">Lập đợt thu</text>
+<text x="659" y="91" class="strong">Tên khoản thu</text>
+<rect x="659" y="98" width="320" height="27" fill="#fbfcfe" stroke="#bdc9d9" rx="5"/>
+<text x="669" y="116" class="small">Phí dịch vụ tháng 11</text>
+<text x="659" y="146" class="strong">Loại và kỳ thu</text>
+<rect x="659" y="153" width="320" height="27" fill="#fbfcfe" stroke="#bdc9d9" rx="5"/>
+<text x="669" y="171" class="small">Phí dịch vụ · 11/2026</text>
+<text x="659" y="201" class="strong">Hạn nộp</text>
+<rect x="659" y="208" width="320" height="27" fill="#fbfcfe" stroke="#bdc9d9" rx="5"/>
+<text x="669" y="226" class="small">30/11/2026</text>
+<text x="659" y="256" class="strong">Đơn giá theo diện tích</text>
+<rect x="659" y="263" width="320" height="27" fill="#fbfcfe" stroke="#bdc9d9" rx="5"/>
+<text x="669" y="281" class="small">5.000 đ/m²</text>
+<rect x="659" y="314" width="155" height="30" fill="#23497e" stroke="none" rx="5"/>
+<text x="670" y="334" class="action">Tạo khoản thu</text>
+<rect x="17" y="395" width="482" height="357" fill="#fff" stroke="#b9c7d8" rx="12"/>
+<rect x="29" y="407" width="110" height="333" fill="#eaf2ff" stroke="none" rx="5"/>
+<text x="40" y="432" class="strong">BlueMoon</text>
+<text x="43" y="466" class="small">Tài khoản</text>
+<text x="43" y="500" class="small">Khoản thu</text>
+<rect x="35" y="516" width="98" height="27" fill="#cfdeff" stroke="none" rx="5"/>
+<text x="43" y="534" class="strong">Thu phí</text>
+<text x="43" y="568" class="small">Thống kê</text>
+<text x="157" y="435" class="heading">Ghi nhận nộp tiền</text>
+<text x="157" y="469" class="strong">Khoản thu</text>
+<rect x="157" y="476" width="320" height="27" fill="#fbfcfe" stroke="#bdc9d9" rx="5"/>
+<text x="167" y="494" class="small">Phí dịch vụ tháng 11</text>
+<text x="157" y="524" class="strong">Căn hộ</text>
+<rect x="157" y="531" width="320" height="27" fill="#fbfcfe" stroke="#bdc9d9" rx="5"/>
+<text x="167" y="549" class="small">1203 · Còn phải thu 362.500 đ</text>
+<text x="157" y="579" class="strong">Người nộp</text>
+<rect x="157" y="586" width="320" height="27" fill="#fbfcfe" stroke="#bdc9d9" rx="5"/>
+<text x="167" y="604" class="small">Nguyễn Minh An</text>
+<text x="157" y="634" class="strong">Số tiền</text>
+<rect x="157" y="641" width="320" height="27" fill="#fbfcfe" stroke="#bdc9d9" rx="5"/>
+<text x="167" y="659" class="small">200.000 đ</text>
+<rect x="157" y="692" width="155" height="30" fill="#23497e" stroke="none" rx="5"/>
+<text x="168" y="712" class="action">Ghi nhận</text>
+<rect x="519" y="395" width="482" height="357" fill="#fff" stroke="#b9c7d8" rx="12"/>
+<rect x="531" y="407" width="110" height="333" fill="#eaf2ff" stroke="none" rx="5"/>
+<text x="542" y="432" class="strong">BlueMoon</text>
+<text x="545" y="466" class="small">Tài khoản</text>
+<text x="545" y="500" class="small">Khoản thu</text>
+<text x="545" y="534" class="small">Thu phí</text>
+<rect x="537" y="550" width="98" height="27" fill="#cfdeff" stroke="none" rx="5"/>
+<text x="545" y="568" class="strong">Thống kê</text>
+<text x="659" y="435" class="heading">Thống kê đóng góp</text>
+<text x="659" y="469" class="strong">Kỳ thu</text>
+<rect x="659" y="476" width="320" height="27" fill="#fbfcfe" stroke="#bdc9d9" rx="5"/>
+<text x="669" y="494" class="small">11/2026</text>
+<text x="659" y="524" class="strong">Loại khoản thu</text>
+<rect x="659" y="531" width="320" height="27" fill="#fbfcfe" stroke="#bdc9d9" rx="5"/>
+<text x="669" y="549" class="small">Đóng góp tự nguyện</text>
+<text x="659" y="579" class="strong">Đợt đóng góp</text>
+<rect x="659" y="586" width="320" height="27" fill="#fbfcfe" stroke="#bdc9d9" rx="5"/>
+<text x="669" y="604" class="small">Quỹ vì người nghèo</text>
+<text x="659" y="634" class="strong">Tổng đã đóng góp</text>
+<rect x="659" y="641" width="320" height="27" fill="#fbfcfe" stroke="#bdc9d9" rx="5"/>
+<text x="669" y="659" class="small">1.200.000 đ</text>
+<rect x="659" y="692" width="155" height="30" fill="#23497e" stroke="none" rx="5"/>
+<text x="670" y="712" class="action">Xuất CSV</text>
+</svg>
