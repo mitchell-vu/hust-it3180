@@ -1,6 +1,7 @@
 import { type ReactNode, useRef } from "react";
 import { Car01, DotsVertical, Edit05, Pencil01, Plus, ReceiptCheck, RefreshCw01, SearchLg, Trash01, Upload01 } from "@untitledui/icons";
 import { EmptyValue } from "@/components/ui/empty-value";
+import { DateField } from "@/components/ui/form/date-field";
 import { AppModal } from "@/components/ui/modals/app-modal";
 import { ConfirmDialog } from "@/components/ui/modals/confirm-dialog";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
@@ -17,7 +18,7 @@ import { VEHICLE_ICONS, VEHICLE_TYPES } from "@/features/resident-management";
 import { FEE_TYPES, type FeeSummary, type FeeType, formatDate, formatMoney, formatPeriod, isUtility } from "../models/billing.model";
 import { useFeesViewModel } from "../viewmodels/use-fees-view-model";
 import { useParkingRatesViewModel } from "../viewmodels/use-parking-rates-view-model";
-import { BillingDateField, BillingPeriodField } from "./billing-fields";
+import { BillingPeriodField } from "./billing-fields";
 import { BillingSelect } from "./billing-select";
 import { BillingTable } from "./billing-table";
 
@@ -243,7 +244,8 @@ export const FeesView = () => {
                             onChange={(rate) => vm.change({ rate })}
                         />
                     )}
-                    <BillingDateField
+                    <DateField
+                        required
                         label={draft.type === "contribution" ? "Kết thúc đợt" : "Hạn nộp"}
                         value={draft.dueDate}
                         disabled={busy}

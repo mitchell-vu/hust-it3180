@@ -1,3 +1,4 @@
+import { formatPhone } from "@/utils/format";
 import {
     APARTMENT_STATUSES,
     GENDERS,
@@ -47,7 +48,12 @@ export interface ResidenceField<K extends ResidenceKind> {
     display?: (record: ResidenceRecord<K>) => string;
     /** Ẩn trường khi không áp dụng cho bản nháp hiện tại. */
     visible?: (draft: ResidenceDraft<K>) => boolean;
-    inputType?: "email" | "tel";
+    /** `date`: chọn bằng Date Picker, giá trị nháp dạng `yyyy-mm-dd`. */
+    inputType?: "email" | "tel" | "date";
+    /** Gợi ý dưới ô nhập. */
+    hint?: string;
+    /** Nội dung dài (địa chỉ, lý do…): ô nhiều dòng, chiếm cả hàng. */
+    multiline?: boolean;
 }
 
 export interface ResidenceDefinition<K extends ResidenceKind> {
@@ -67,13 +73,6 @@ const dateFormat = new Intl.DateTimeFormat("vi-VN", { day: "2-digit", month: "2-
 const birthLabel = ({ name, birthDate }: { name: string; birthDate: string }) => `${name} - ${dateFormat.format(new Date(birthDate))}`;
 
 const toDateInput = (value: string) => (/^\d{4}-\d{2}-\d{2}$/.test(value) ? value.split("-").reverse().join("/") : value);
-const fromDateInput = (value: string) => {
-    const parts = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(value);
-    if (!parts) return value;
-    const [, day, month, year] = parts;
-    return `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`;
-};
-
 export const apartmentDefinition: ResidenceDefinition<"apartments"> = {
     title: "Căn hộ",
     singular: "căn hộ",
@@ -92,7 +91,7 @@ export const apartmentDefinition: ResidenceDefinition<"apartments"> = {
             display: (record) => APARTMENT_STATUSES[record.status] ?? "",
         },
         { key: "owner", label: "Chủ sở hữu" },
-        { key: "ownerPhone", label: "SĐT chủ sở hữu", inputType: "tel" },
+        { key: "ownerPhone", label: "SĐT chủ sở hữu", inputType: "tel", display: (record) => formatPhone(record.ownerPhone) },
     ],
 };
 
@@ -145,9 +144,7 @@ export const residentDefinition: ResidenceDefinition<"residents"> = {
         {
             key: "birthDate",
             label: "Ngày sinh",
-            placeholder: "dd/mm/yyyy",
-            toInput: toDateInput,
-            fromInput: fromDateInput,
+            inputType: "date",
             required: true,
             display: (record) => dateFormat.format(new Date(record.birthDate)),
         },
@@ -159,7 +156,7 @@ export const residentDefinition: ResidenceDefinition<"residents"> = {
             display: (record) => (record.gender ? GENDERS[record.gender] : ""),
         },
         { key: "identity", label: "Số CCCD/CMND" },
-        { key: "phone", label: "Số điện thoại", inputType: "tel" },
+        { key: "phone", label: "Số điện thoại", inputType: "tel", display: (record) => formatPhone(record.phone) },
         { key: "email", label: "Email", inputType: "email" },
         {
             key: "householdId",
@@ -236,8 +233,8 @@ export const stayDefinition: ResidenceDefinition<"stays"> = {
             required: true,
             display: (record) => toDateInput(record.end),
         },
-        { key: "address", label: "Địa chỉ tạm trú / nơi đến", required: true },
-        { key: "reason", label: "Lý do" },
+        { key: "address", label: "Địa chỉ tạm trú / nơi đến", required: true, multiline: true },
+        { key: "reason", label: "Lý do", multiline: true },
     ],
 };
 
@@ -270,18 +267,15 @@ export const vehicleDefinition: ResidenceDefinition<"vehicles"> = {
         {
             key: "start",
             label: "Ngày bắt đầu gửi",
-            placeholder: "dd/mm/yyyy",
+            inputType: "date",
             required: true,
-            toInput: toDateInput,
-            fromInput: fromDateInput,
             display: (record) => toDateInput(record.start),
         },
         {
             key: "end",
             label: "Ngày ngừng gửi",
-            placeholder: "Để trống nếu vẫn đang gửi",
-            toInput: optionalDate,
-            fromInput: fromDateInput,
+            inputType: "date",
+            hint: "Để trống nếu vẫn đang gửi.",
             display: (record) => optionalDate(record.end),
         },
     ],

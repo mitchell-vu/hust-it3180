@@ -14,6 +14,7 @@ import { Dropdown } from "@/components/untitledui/base/dropdown/dropdown";
 import { Input } from "@/components/untitledui/base/input/input";
 import { Select } from "@/components/untitledui/base/select/select";
 import { ROLE_LABELS, RoleBadge, USER_ROLES } from "@/features/auth";
+import { formatPhone } from "@/utils/format";
 import { formatDate, getInitials } from "@/utils/format";
 import { ACCOUNT_STATUSES, STATUS_LABELS, type UserAccount } from "../models/user.model";
 import { type UserManagementViewModel, useUserManagementViewModel } from "../viewmodels/use-user-management-view-model";
@@ -149,7 +150,7 @@ const UsersTable = ({ vm }: { vm: UserManagementViewModel }) => {
                                     {STATUS_LABELS[user.status]}
                                 </BadgeWithDot>
                             </Table.Cell>
-                            <Table.Cell className="whitespace-nowrap max-xl:hidden">{orEmpty(user.phone)}</Table.Cell>
+                            <Table.Cell className="whitespace-nowrap max-xl:hidden">{orEmpty(formatPhone(user.phone))}</Table.Cell>
                             <Table.Cell className="whitespace-nowrap max-xl:hidden">{formatDate(user.createdAt)}</Table.Cell>
                             <Table.Cell className="px-4">
                                 <RowActions vm={vm} user={user} />

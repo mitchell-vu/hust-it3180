@@ -1,5 +1,7 @@
+import { DateField } from "@/components/ui/form/date-field";
 import { Input } from "@/components/untitledui/base/input/input";
 import { Select } from "@/components/untitledui/base/select/select";
+import { TextArea } from "@/components/untitledui/base/textarea/textarea";
 import type { ResidenceDefinition, ResidenceField } from "../models/residence-fields";
 import type { ResidenceDraft, ResidenceKind } from "../models/residence.model";
 import type { LookupLabels } from "../viewmodels/use-residence-view-model";
@@ -44,7 +46,7 @@ export const ResidenceForm = <K extends ResidenceKind>({ definition, draft, labe
             const hint = errors[field.key];
             const props = {
                 label: field.label,
-                className: field.fullWidth ? "sm:col-span-2" : undefined,
+                className: field.fullWidth || field.multiline ? "sm:col-span-2" : undefined,
                 isRequired: field.required,
                 isDisabled: busy || field.key === lockedField,
                 isInvalid: !!hint,
@@ -80,6 +82,35 @@ export const ResidenceForm = <K extends ResidenceKind>({ definition, draft, labe
                 );
             }
 
+            if (field.multiline) {
+                return (
+                    <TextArea
+                        key={field.key}
+                        {...props}
+                        rows={3}
+                        placeholder={field.placeholder}
+                        value={value}
+                        onChange={(next) => onChange(field.key, next)}
+                        hint={hint ?? field.hint}
+                    />
+                );
+            }
+            if (field.inputType === "date") {
+                return (
+                    <DateField
+                        key={field.key}
+                        label={field.label}
+                        className={props.className}
+                        required={field.required}
+                        disabled={props.isDisabled}
+                        error={hint}
+                        hint={field.hint}
+                        value={value}
+                        onChange={(next) => onChange(field.key, next)}
+                    />
+                );
+            }
+
             return (
                 <Input
                     key={field.key}
@@ -89,7 +120,7 @@ export const ResidenceForm = <K extends ResidenceKind>({ definition, draft, labe
                     type={field.inputType}
                     value={value}
                     onChange={(next) => onChange(field.key, next)}
-                    hint={hint}
+                    hint={hint ?? field.hint}
                 />
             );
         })}

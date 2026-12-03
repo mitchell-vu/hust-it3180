@@ -1,5 +1,6 @@
 import { AlertCircle, BarChartSquare02, Calendar, Clock, CoinsHand, Download01, Globe01, HeartHand, ReceiptCheck, XCircle } from "@untitledui/icons";
 import { EmptyValue } from "@/components/ui/empty-value";
+import { DateField } from "@/components/ui/form/date-field";
 import { InlineMeta } from "@/components/ui/inline-meta";
 import { MetricGrid } from "@/components/ui/metric-grid";
 import { AppModal } from "@/components/ui/modals/app-modal";
@@ -17,7 +18,6 @@ import { Tooltip, TooltipTrigger } from "@/components/untitledui/base/tooltip/to
 import { formatPaidAt, formatPercent } from "../models/billing-report.model";
 import { FEE_TYPES, PAYMENT_SOURCES, formatDate, formatMoney, formatPeriod, formatReceiptNo, getRowStatus } from "../models/billing.model";
 import { REPORT_TABS, type ReportTab, useReportsViewModel } from "../viewmodels/use-reports-view-model";
-import { BillingDateField } from "./billing-fields";
 import { BillingSelect } from "./billing-select";
 import { BillingTable } from "./billing-table";
 import { ReceiptModal } from "./receipt-modal";
@@ -80,8 +80,8 @@ export const ReportsView = () => {
                         </div>
                     ) : vm.tab === "payments" ? (
                         <div className="grid gap-3 md:grid-cols-3">
-                            <BillingDateField label="Từ ngày" value={vm.range.from} onChange={vm.setFrom} />
-                            <BillingDateField label="Đến ngày" value={vm.range.to} onChange={vm.setTo} error={vm.dateRangeError} />
+                            <DateField required label="Từ ngày" value={vm.range.from} onChange={vm.setFrom} />
+                            <DateField required label="Đến ngày" value={vm.range.to} onChange={vm.setTo} error={vm.dateRangeError} />
                             <BillingSelect label="Loại khoản thu" items={vm.typeItems} value={vm.type} onChange={vm.setType} />
                         </div>
                     ) : (
