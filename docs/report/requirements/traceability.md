@@ -1,6 +1,6 @@
 # Bảng đối chiếu chức năng và use case
 
-**Kết luận ở mức mã nguồn.** Cả hai phiên bản đã có bằng chứng triển khai các nhóm chức năng chính. Có hai điểm cần thống nhất khi nghiệm thu: nghĩa của “đăng kí tài khoản” và định dạng bàn giao dữ liệu cư trú theo yêu cầu của cơ quan chức năng.
+**Kết luận ở mức mã nguồn.** Cả hai phiên bản đã có bằng chứng triển khai các nhóm chức năng chính, cùng mười use case mở rộng UC-17 → UC-26. Có hai điểm cần thống nhất khi nghiệm thu: nghĩa của “đăng kí tài khoản” và định dạng bàn giao dữ liệu cư trú theo yêu cầu của cơ quan chức năng.
 
 | Mã | Phiên bản | Yêu cầu và use case | Bằng chứng giao diện / API | Đối chiếu |
 | --- | --- | --- | --- | --- |
@@ -20,12 +20,23 @@
 | UC-14 | 2.0 | Quản lý phương tiện đăng ký gửi | `/vehicles`, CRUD `/vehicles` | Có lưu khoảng thời gian gửi theo căn |
 | UC-15 | 2.0 | Thu phí gửi xe hàng tháng | `/fees`, loại `parking`, `/settings/parking-rates` | Có, mức mặc định 70.000 đ/xe máy và 1.200.000 đ/ô tô |
 | UC-16 | 2.0 | Thu hộ điện, nước và internet theo thông báo | `/fees`, ba loại thu hộ, `PUT /fees/:id/charges` | Có nhập số tiền theo căn hoặc nhập CSV; số liệu do Ban quản trị cung cấp |
+| UC-17 | Mở rộng | Gửi thông báo thu phí hàng tháng tới hộ dân | `/notices`, `POST /fees/:id/notices/send` (`kind: notice`), bảng `fee_notices` | Có. Bản hiện tại dùng `ConsoleMailService` ghi thư ra log; cần cấu hình SMTP khi triển khai thật |
+| UC-18 | Mở rộng | Lập phiếu thông báo thu phí | `/notices`, `GET /fees/:id/notices?apartmentId=&unpaidOnly=` | Có xem trước, in một phiếu hoặc cả đợt, mỗi căn một trang |
+| UC-19 | Mở rộng | In biên lai nộp tiền | `/collections`, tab Đối soát, `GET /fees/:id/payments/:paymentId/receipt`, cột `fee_payments.receipt_no` | Có số biên lai tăng dần, số tiền bằng chữ, dấu “Đã hủy” |
+| UC-20 | Mở rộng | Đối soát theo ngày thu thực tế | `/reports` tab Đối soát, `GET /reports/payments?from=&to=&type=` | Có tổng theo ngày, loại phí, người thu và xuất CSV |
+| UC-21 | Mở rộng | Lịch sử thu phí của hộ theo khoảng kỳ | `/reports` tab Theo căn hộ, `GET /reports/apartments/:apartmentId?fromPeriod=&toPeriod=` | Có |
+| UC-22 | Mở rộng | Nhập căn hộ từ tệp | `/apartments` nút Nhập từ tệp, `POST /imports/apartments` (`dryRun`) | Có kiểm tra theo dòng và tệp mẫu `can-ho-mau.csv` |
+| UC-23 | Mở rộng | Nhập hộ khẩu, nhân khẩu từ tệp | `/households` nút Nhập từ tệp, `POST /imports/households` (`dryRun`) | Có lưu theo hộ trong transaction và ghi biến động; tệp mẫu `ho-khau-mau.csv` |
+| UC-24 | Mở rộng | Nhắc nợ quá hạn | `/notices`, `POST /fees/:id/notices/send` (`kind: reminder`) | Có, chỉ gửi căn quá hạn còn nợ và đếm số lần nhắc |
+| UC-25 | Mở rộng | Mã QR thanh toán | `/notices` Tài khoản nhận tiền, `GET/PUT /settings/payment`, bảng `payment_settings` | Có mã VietQR (EMVCo, CRC-16) sinh tại máy chủ |
+| UC-26 | Mở rộng | Ghi nhận thanh toán trực tuyến | `/notices` tab Thanh toán trực tuyến, `POST /payments/webhook`, `GET /online-payments`, gán căn / bỏ qua | Có kiểm tra chữ ký HMAC và chống ghi trùng. Chưa kết nối cổng thật; dùng lệnh giả lập `npm run payment:simulate` |
 
 Trạng thái “Có” thể hiện đường xử lý hiện diện trong mã nguồn. Xem [Chương 6](../testing/README.md) để xác định phạm vi đã chạy thử. Đối chiếu kỹ thuật cho thấy ứng dụng dùng NestJS và PostgreSQL, trong khi đề bài ghi Spring Boot và MySQL là công nghệ dự kiến. Đây là điểm cần xác nhận nếu học phần có tiêu chí bắt buộc về công nghệ.
 
 ### Nguồn đối chiếu trong dự án
 
 - [Đề bài](../../requirements.md) và [định tuyến giao diện](../../../frontend/src/app/App.tsx).
+- [Thông báo phí](../../../backend/src/modules/notices/notices.service.ts), [thanh toán trực tuyến](../../../backend/src/modules/online-payments/online-payments.service.ts) và [nhập tệp](../../../backend/src/modules/imports/imports.service.ts).
 - [Phân quyền](../../../backend/src/modules/authorization/permissions.ts), [nghiệp vụ thu](../../../backend/src/modules/fees/fees.service.ts) và [báo cáo](../../../backend/src/modules/reports/reports.service.ts).
 - [Lược đồ dữ liệu](../../../backend/prisma/schema.prisma) và [mô hình trang báo cáo](../../../frontend/src/features/billing/viewmodels/use-reports-view-model.ts).
 
@@ -33,6 +44,6 @@ Trạng thái “Có” thể hiện đường xử lý hiện diện trong mã 
 
 | Chi tiết trong mô tả bài toán | Phần mềm hiện xử lý |
 | --- | --- |
-| Gửi thông báo thu hàng tháng | Hệ thống lập danh sách và hạn nộp. Việc gửi thông báo được mô tả là thao tác của Ban quản trị. Chưa thấy chức năng gửi thông báo thu tự động |
+| Gửi thông báo thu hàng tháng | Đã có UC-17, UC-18 và UC-24: lập phiếu, gửi email và nhắc nợ. Kế toán chủ động bấm gửi; chưa có lịch gửi tự động và cần cấu hình máy chủ SMTP thật |
 | Cung cấp “chi tiết về các phòng” | Có chi tiết căn hộ. Chưa thấy mô hình riêng cho từng phòng bên trong một căn |
-| Đối chiếu khoản thu theo tháng | Báo cáo lọc theo kỳ của đợt, kể cả khi giao dịch được ghi nhận vào tháng khác |
+| Đối chiếu khoản thu theo tháng | Báo cáo khoản thu lọc theo kỳ của đợt. Tab Đối soát (UC-20) bổ sung lọc theo ngày ghi nhận giao dịch |

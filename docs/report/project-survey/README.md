@@ -25,13 +25,16 @@ Theo đề bài, Ban quản trị đang quản lý thu phí thủ công với s�
 ```mermaid
 flowchart LR
     A["Lập đợt thu"] --> B["Xác định số tiền theo từng căn"]
-    B --> C["Ban quản trị thông báo cho hộ"]
+    B --> C["Gửi phiếu thông báo kèm mã QR"]
     C --> D["Hộ nộp tiền"]
-    D --> E["Kế toán ghi giao dịch"]
+    D -->|"Tại quầy"| E["Kế toán ghi giao dịch, in biên lai"]
+    D -->|"Chuyển khoản"| G["Cổng thanh toán báo về, hệ thống tự ghi"]
     E --> F["Đối chiếu và tổng hợp"]
+    G --> F
+    F -->|"Quá hạn còn nợ"| H["Nhắc nợ"]
 ```
 
-Thông báo và việc nộp tiền là các bước nghiệp vụ bên ngoài phần mềm. Hệ thống lưu số phải thu và ghi nhận giao dịch do kế toán nhập.
+Việc nộp tiền diễn ra bên ngoài phần mềm. Hệ thống lập phiếu, gửi thư thông báo và nhắc nợ, ghi giao dịch do kế toán nhập hoặc do cổng thanh toán báo về.
 
 ```mermaid
 flowchart TD
@@ -44,8 +47,11 @@ flowchart TD
     C --> C1["Căn hộ, hộ khẩu, nhân khẩu"]
     C --> C2["Tạm trú, tạm vắng, biến động, phương tiện"]
     D --> D1["Lập đợt và xác định số phải thu"]
-    D --> D2["Ghi nhận hoặc hủy giao dịch"]
+    D --> D2["Ghi nhận hoặc hủy giao dịch, biên lai"]
+    D --> D3["Thông báo, nhắc nợ, mã QR, thanh toán trực tuyến"]
+    C --> C3["Nhập căn hộ, hộ khẩu từ tệp"]
     E --> E1["Tổng hợp, công nợ và bảng kê"]
+    E --> E2["Đối soát theo ngày thu"]
 ```
 
 ## 1.5. Kế hoạch dự án

@@ -17,6 +17,13 @@ Các đường dẫn dưới đây nằm dưới tiền tố `/api/v1`.
 | Thống kê đóng góp | `GET /reports/fees?type=contribution&period=2026-11` |
 | Xem công nợ và bảng kê | `GET /reports/debts`, `GET /reports/apartments/:apartmentId` |
 | Tra cứu biến động | `GET /residence-changes` |
+| Phiếu, thông báo và nhắc nợ | `GET /fees/:id/notices`, `POST /fees/:id/notices/send` |
+| Tài khoản nhận tiền | `GET /settings/payment`, `PUT /settings/payment` |
+| Biên lai | `GET /fees/:id/payments/:paymentId/receipt` |
+| Đối soát theo ngày thu | `GET /reports/payments?from=2026-12-01&to=2026-12-31` |
+| Bảng kê theo khoảng kỳ | `GET /reports/apartments/:apartmentId?fromPeriod=2026-01&toPeriod=2026-12` |
+| Nhập từ tệp | `POST /imports/apartments`, `POST /imports/households` |
+| Thanh toán trực tuyến | `POST /payments/webhook`, `GET /online-payments`, `POST /online-payments/:id/assign`, `POST /online-payments/:id/ignore` |
 
 ## C. Ví dụ tính nhanh
 

@@ -22,7 +22,7 @@ cp .env.example .env
 node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"
 ```
 
-Điền giá trị vừa sinh vào `JWT_SECRET` trong `backend/.env`. Kiểm tra thông tin kết nối và khởi động PostgreSQL. Khi cơ sở dữ liệu đã sẵn sàng, áp dụng migration và nạp mẫu.
+Điền giá trị vừa sinh vào `JWT_SECRET` trong `backend/.env`. Để thử thanh toán trực tuyến, sinh thêm một giá trị và điền vào `PAYMENT_WEBHOOK_SECRET` trên một dòng riêng; để trống thì endpoint webhook bị tắt. Kiểm tra thông tin kết nối và khởi động PostgreSQL. Khi cơ sở dữ liệu đã sẵn sàng, áp dụng migration và nạp mẫu.
 
 ```bash
 npm ci
@@ -49,5 +49,14 @@ Mở `http://localhost:5173`. Có thể kiểm tra API ở `http://localhost:300
 3. Với vai trò quản lý dân cư, tạo căn hộ, hộ khẩu, nhân khẩu và hồ sơ đăng ký cần thiết. Kiểm tra tab lịch sử sau khi cập nhật.
 4. Với vai trò kế toán, chọn **Khoản thu**, tạo đợt cùng kỳ và hạn nộp. Với phí gửi xe, kiểm tra đăng ký và đơn giá. Với thu hộ, mở đợt để nhập số tiền theo thông báo hoặc tệp CSV.
 5. Vào **Thu phí**, chọn đợt và căn rồi ghi lần nộp. Nếu ghi nhầm, chọn giao dịch, nhập lý do và xác nhận hủy.
-6. Vào **Thống kê**, chọn kỳ và loại khoản thu. Dùng tab công nợ hoặc bảng kê khi cần chi tiết, và xuất CSV để đối chiếu.
-7. Đăng xuất khi kết thúc. Có thể giữ dữ liệu giữa các buổi demo bằng cách dừng tiến trình và dùng lại database đã nạp.
+6. Vào **Thống kê**, chọn kỳ và loại khoản thu. Dùng tab công nợ hoặc bảng kê khi cần chi tiết, và xuất CSV để đối chiếu. Tab **Đối soát** lọc giao dịch theo ngày thu thực tế; tab **Theo căn hộ** xem lịch sử một căn theo khoảng kỳ.
+7. Vào **Thông báo phí**, nhập **Tài khoản nhận tiền** một lần để phiếu có mã QR. Chọn đợt, xem hoặc in phiếu, bấm **Gửi thông báo**; sau hạn nộp dùng **Nhắc nợ quá hạn**. Bản cài đặt mẫu ghi nội dung thư ra log của backend thay vì gửi thật.
+8. Ở màn **Thu phí**, mở **Biên lai** của một lần nộp để in.
+9. Để thử thanh toán trực tuyến, chép nội dung chuyển khoản trên phiếu rồi chạy lệnh dưới đây trong thư mục `backend`. Giao dịch không khớp nằm ở tab **Thanh toán trực tuyến** để gán căn hoặc bỏ qua.
+
+```bash
+npm run payment:simulate -- 350000 "BM1A2B3C4D5E 1203"
+```
+
+10. Ở màn **Căn hộ** hoặc **Hộ khẩu**, chọn **Nhập từ tệp**, tải tệp mẫu (`can-ho-mau.csv`, `ho-khau-mau.csv`), sửa theo dữ liệu thật rồi tải lên. Kiểm tra lỗi theo dòng trước khi xác nhận lưu.
+11. Đăng xuất khi kết thúc. Có thể giữ dữ liệu giữa các buổi demo bằng cách dừng tiến trình và dùng lại database đã nạp.

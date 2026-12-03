@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 650" role="img" aria-label="Biểu đồ use case mở rộng">
+<style>text{font-family:Arial,sans-serif;fill:#172b4d} .label{font-size:15px} .title{font-size:17px;font-weight:bold} .small{font-size:13px;fill:#536784} .link{stroke:#536784;stroke-width:1.25;fill:none} .actor{stroke:#23436b;stroke-width:2;fill:none} .case{fill:#eaf2ff;stroke:#376396;stroke-width:1.3} .group{fill:#f9fbff;stroke:#a1b3c8;stroke-width:1.2}</style>
+<rect width="100%" height="100%" fill="white"/>
+<title>Biểu đồ use case mở rộng</title>
+<rect x="270" y="10" width="460" height="625" rx="8" class="group"/><text x="500" y="36" class="title" text-anchor="middle">Hệ thống BlueMoon – mở rộng</text>
+<text x="500" y="378" class="small" text-anchor="middle">Báo cáo</text><text x="500" y="510" class="small" text-anchor="middle">Nhập dữ liệu</text>
+<path d="M132 170 L300 70" class="link"/>
+<path d="M132 170 L300 122" class="link"/>
+<path d="M132 170 L300 174" class="link"/>
+<path d="M132 170 L300 226" class="link"/>
+<path d="M132 170 L300 278" class="link"/>
+<path d="M132 170 L300 330" class="link"/>
+<path d="M132 170 L300 410" class="link"/>
+<path d="M132 170 L300 462" class="link"/>
+<path d="M132 340 L300 70" class="link"/>
+<path d="M132 340 L300 122" class="link"/>
+<path d="M132 340 L300 174" class="link"/>
+<path d="M132 340 L300 226" class="link"/>
+<path d="M132 340 L300 278" class="link"/>
+<path d="M132 340 L300 330" class="link"/>
+<path d="M132 340 L300 410" class="link"/>
+<path d="M132 340 L300 462" class="link"/>
+<path d="M132 170 L300 542" class="link"/>
+<path d="M132 170 L300 594" class="link"/>
+<path d="M132 520 L300 410" class="link"/>
+<path d="M132 520 L300 462" class="link"/>
+<path d="M132 520 L300 542" class="link"/>
+<path d="M132 520 L300 594" class="link"/>
+<path d="M868 130 L700 70" class="link"/>
+<path d="M868 130 L700 174" class="link"/>
+<path d="M868 130 L700 226" class="link"/>
+<path d="M868 290 L700 70" class="link"/>
+<path d="M868 290 L700 174" class="link"/>
+<path d="M868 450 L700 330" class="link"/>
+<circle cx="110" cy="150" r="7" class="actor"/><path d="M110 157 v23 m-13 -13 h26 m-13 13 l-11 13 m11 -13 l11 13" class="actor"/><text x="110" y="212" class="label" text-anchor="middle">Quản trị viên</text>
+<circle cx="110" cy="320" r="7" class="actor"/><path d="M110 327 v23 m-13 -13 h26 m-13 13 l-11 13 m11 -13 l11 13" class="actor"/><text x="110" y="382" class="label" text-anchor="middle">Kế toán</text>
+<circle cx="110" cy="500" r="7" class="actor"/><path d="M110 507 v23 m-13 -13 h26 m-13 13 l-11 13 m11 -13 l11 13" class="actor"/><text x="110" y="562" class="label" text-anchor="middle">Quản lý dân cư</text>
+<circle cx="890" cy="110" r="7" class="actor"/><path d="M890 117 v23 m-13 -13 h26 m-13 13 l-11 13 m11 -13 l11 13" class="actor"/><text x="890" y="172" class="label" text-anchor="middle">Hộ dân</text>
+<circle cx="890" cy="270" r="7" class="actor"/><path d="M890 277 v23 m-13 -13 h26 m-13 13 l-11 13 m11 -13 l11 13" class="actor"/><text x="890" y="332" class="label" text-anchor="middle">Dịch vụ email</text>
+<circle cx="890" cy="430" r="7" class="actor"/><path d="M890 437 v23 m-13 -13 h26 m-13 13 l-11 13 m11 -13 l11 13" class="actor"/><text x="890" y="492" class="label" text-anchor="middle">Cổng thanh toán</text>
+<ellipse cx="500" cy="70" rx="200" ry="21" class="case"/><text x="500" y="75" class="label" text-anchor="middle">UC-17 Gửi thông báo thu phí</text>
+<ellipse cx="500" cy="122" rx="200" ry="21" class="case"/><text x="500" y="127" class="label" text-anchor="middle">UC-18 Lập phiếu thông báo</text>
+<ellipse cx="500" cy="174" rx="200" ry="21" class="case"/><text x="500" y="179" class="label" text-anchor="middle">UC-24 Nhắc nợ quá hạn</text>
+<ellipse cx="500" cy="226" rx="200" ry="21" class="case"/><text x="500" y="231" class="label" text-anchor="middle">UC-25 Mã QR thanh toán</text>
+<ellipse cx="500" cy="278" rx="200" ry="21" class="case"/><text x="500" y="283" class="label" text-anchor="middle">UC-19 In biên lai</text>
+<ellipse cx="500" cy="330" rx="200" ry="21" class="case"/><text x="500" y="335" class="label" text-anchor="middle">UC-26 Ghi nhận thanh toán trực tuyến</text>
+<ellipse cx="500" cy="410" rx="200" ry="21" class="case"/><text x="500" y="415" class="label" text-anchor="middle">UC-20 Đối soát theo ngày thu</text>
+<ellipse cx="500" cy="462" rx="200" ry="21" class="case"/><text x="500" y="467" class="label" text-anchor="middle">UC-21 Lịch sử thu phí của hộ</text>
+<ellipse cx="500" cy="542" rx="200" ry="21" class="case"/><text x="500" y="547" class="label" text-anchor="middle">UC-22 Nhập căn hộ từ tệp</text>
+<ellipse cx="500" cy="594" rx="200" ry="21" class="case"/><text x="500" y="599" class="label" text-anchor="middle">UC-23 Nhập hộ khẩu, nhân khẩu</text>
+</svg>
