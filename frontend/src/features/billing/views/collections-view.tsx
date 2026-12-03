@@ -1,6 +1,9 @@
 import { AlertCircle, Clock, CoinsHand, ReceiptCheck, SearchLg, Users01 } from "@untitledui/icons";
+import { EmptyValue } from "@/components/ui/empty-value";
+import { InlineMeta } from "@/components/ui/inline-meta";
 import { MetricGrid } from "@/components/ui/metric-grid";
 import { AppModal } from "@/components/ui/modals/app-modal";
+import { orEmpty } from "@/components/ui/or-empty";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { StatusView } from "@/components/ui/status-view";
 import { PaginatedTableCardRoot } from "@/components/ui/table/paginated-table-card-root";
@@ -11,7 +14,7 @@ import { Button } from "@/components/untitledui/base/buttons/button";
 import { Input } from "@/components/untitledui/base/input/input";
 import { ComboBox } from "@/components/untitledui/base/select/combobox";
 import { Select } from "@/components/untitledui/base/select/select";
-import { type Fee, describeVehicles, formatDate, formatMoney, formatReceiptNo, getRowStatus, isUtility } from "../models/billing.model";
+import { type Fee, formatDate, formatMoney, formatReceiptNo, getRowStatus, isUtility } from "../models/billing.model";
 import { useFeeLedgerViewModel } from "../viewmodels/use-fee-ledger-view-model";
 import { BillingSelect } from "./billing-select";
 import { BillingTable } from "./billing-table";
@@ -24,7 +27,7 @@ const statuses = [
     { id: "overdue", label: "Quá hạn" },
 ];
 const columns = ["Căn hộ", "Hộ khẩu", "Phải thu", "Đã thu", "Còn lại", "Trạng thái", ""];
-const parkingColumns = ["Căn hộ", "Hộ khẩu", "Phương tiện", "Phải thu", "Đã thu", "Còn lại", "Trạng thái", ""];
+const parkingColumns = ["Căn hộ", "Hộ khẩu", "Xe máy", "Ô tô", "Phải thu", "Đã thu", "Còn lại", "Trạng thái", ""];
 const paymentDate = new Intl.DateTimeFormat("vi-VN", { dateStyle: "short", timeStyle: "short", timeZone: "Asia/Ho_Chi_Minh" });
 
 const FeeTotals = ({ fee }: { fee: Fee }) => {
@@ -39,7 +42,8 @@ const FeeTotals = ({ fee }: { fee: Fee }) => {
                   { label: "Phải thu", value: formatMoney(total.due), icon: ReceiptCheck },
                   { label: "Đã thu", value: formatMoney(total.paid), icon: CoinsHand },
                   { label: "Còn phải thu", value: formatMoney(total.remaining), icon: Clock },
-                  { label: "Căn nộp đủ · quá hạn", value: `${total.completed}/${total.count} · ${total.overdue}`, icon: AlertCircle },
+                  { label: "Căn nộp đủ", value: `${total.completed}/${total.count}`, icon: Users01 },
+                  { label: "Căn quá hạn", value: total.overdue, icon: AlertCircle },
               ];
     return <MetricGrid metrics={metrics} />;
 };
@@ -82,8 +86,7 @@ export const CollectionsView = () => {
                     </div>
                     {fee && (
                         <p className="-mt-4 text-sm text-tertiary">
-                            {isContribution ? "Kết thúc đợt" : "Hạn nộp"}: {formatDate(fee.dueDate)}
-                            {fee.description && ` · ${fee.description}`}
+                            <InlineMeta items={[`${isContribution ? "Kết thúc đợt" : "Hạn nộp"}: ${formatDate(fee.dueDate)}`, fee.description]} />
                         </p>
                     )}
                     {fee && <FeeTotals fee={fee} />}
@@ -123,11 +126,13 @@ export const CollectionsView = () => {
                                     onAction: () => vm.openPayment(item),
                                     cells: [
                                         item.apartmentCode,
-                                        item.householdCode || "—",
-                                        ...(fee?.type === "parking" ? [describeVehicles(item.vehicles)] : []),
-                                        isContribution ? "—" : formatMoney(item.due),
+                                        orEmpty(item.householdCode),
+                                        ...(fee?.type === "parking"
+                                            ? [orEmpty(item.vehicles?.motorbike, { zeroIsEmpty: true }), orEmpty(item.vehicles?.car, { zeroIsEmpty: true })]
+                                            : []),
+                                        isContribution ? <EmptyValue /> : formatMoney(item.due),
                                         formatMoney(item.paid),
-                                        isContribution ? "—" : formatMoney(item.remaining),
+                                        isContribution ? <EmptyValue /> : formatMoney(item.remaining),
                                         <BadgeWithDot type="modern" size="sm" color={status.color}>
                                             {status.label}
                                         </BadgeWithDot>,
@@ -150,7 +155,7 @@ export const CollectionsView = () => {
                     size="md"
                     scrollBody
                     title={voiding ? "Huỷ giao dịch" : canCollect ? "Ghi nhận thanh toán" : "Lịch sử thanh toán"}
-                    description={`${fee.name} · căn ${row.apartmentCode}${row.householdCode ? " · " + row.householdCode : ""}`}
+                    description={<InlineMeta items={[fee.name, `Căn ${row.apartmentCode}`, row.householdCode && `Hộ khẩu ${row.householdCode}`]} />}
                     onSubmit={submitting ? vm.submit : undefined}
                     footer={
                         <>
@@ -223,14 +228,18 @@ export const CollectionsView = () => {
                                         {vm.entries.map((entry) => (
                                             <li key={entry.id} className="flex items-start justify-between gap-3">
                                                 <div className="flex min-w-0 flex-col">
-                                                    <span className={entry.voided ? "text-tertiary line-through" : "font-medium text-primary"}>
-                                                        {formatMoney(entry.amount)} · {entry.payer}
-                                                    </span>
-                                                    <span className="text-tertiary">
-                                                        {formatReceiptNo(entry.receiptNo)} ·{" "}
-                                                        <time dateTime={entry.at}>{paymentDate.format(new Date(entry.at))}</time>
-                                                        {entry.note && ` · ${entry.note}`}
-                                                    </span>
+                                                    <InlineMeta
+                                                        className={entry.voided ? "text-tertiary line-through" : "font-medium text-primary"}
+                                                        items={[formatMoney(entry.amount), entry.payer]}
+                                                    />
+                                                    <InlineMeta
+                                                        className="text-tertiary"
+                                                        items={[
+                                                            formatReceiptNo(entry.receiptNo),
+                                                            <time dateTime={entry.at}>{paymentDate.format(new Date(entry.at))}</time>,
+                                                            entry.note,
+                                                        ]}
+                                                    />
                                                     {entry.voided && <span className="text-error-primary">Đã huỷ: {entry.voided.reason}</span>}
                                                 </div>
                                                 <div className="flex shrink-0 gap-3">

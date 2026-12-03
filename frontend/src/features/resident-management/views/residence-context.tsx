@@ -1,13 +1,13 @@
+import { InlineMeta } from "@/components/ui/inline-meta";
 import type { ResidenceKind } from "../models/residence.model";
 import { residenceRepository } from "../resident-management.container";
 import { useApartmentHouseholds, useResidenceHistory } from "../viewmodels/use-residence-lookups";
+import { ResidenceHistoryList } from "./residence-history-list";
 
 interface ResidenceContextProps {
     kind: ResidenceKind;
     recordId: string;
 }
-
-const historyDate = new Intl.DateTimeFormat("vi-VN", { dateStyle: "short", timeStyle: "short", timeZone: "Asia/Ho_Chi_Minh" });
 
 export const ResidenceContext = ({ kind, recordId }: ResidenceContextProps) => {
     const { history, loading, error } = useResidenceHistory(residenceRepository, kind, recordId);
@@ -22,16 +22,9 @@ export const ResidenceContext = ({ kind, recordId }: ResidenceContextProps) => {
                 ) : error ? (
                     <p className="mt-2 text-error-primary">{error}</p>
                 ) : history.length ? (
-                    <ol className="mt-2 max-h-52 space-y-3 overflow-y-auto">
-                        {history.map((entry) => (
-                            <li key={entry.id}>
-                                <p className="text-secondary">{entry.text}</p>
-                                <time className="text-xs text-tertiary" dateTime={entry.at}>
-                                    {historyDate.format(new Date(entry.at))}
-                                </time>
-                            </li>
-                        ))}
-                    </ol>
+                    <div className="mt-3 max-h-96 overflow-y-auto overscroll-contain">
+                        <ResidenceHistoryList items={history} />
+                    </div>
                 ) : (
                     <p className="mt-2 text-tertiary">Chưa có thay đổi.</p>
                 )}
@@ -54,7 +47,7 @@ const ApartmentHouseholds = ({ apartmentId }: { apartmentId: string }) => {
                 <ul className="mt-2 space-y-2 text-secondary">
                     {households.map((item) => (
                         <li key={item.id}>
-                            {item.code} · {item.memberCount} người đang cư trú
+                            <InlineMeta items={[<span className="font-medium text-primary">{item.code}</span>, `${item.memberCount} người đang cư trú`]} />
                         </li>
                     ))}
                 </ul>

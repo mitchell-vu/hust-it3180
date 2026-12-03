@@ -22,20 +22,16 @@ const ReceiptDocument = ({ receipt }: { receipt: Receipt }) => (
         <header className="text-center">
             <p className="text-xs font-semibold tracking-wide text-tertiary uppercase">Ban quản trị chung cư BlueMoon</p>
             <h2 className="mt-1 text-lg font-bold text-primary uppercase">Biên lai thu tiền</h2>
-            <p className="text-tertiary">
-                Số {formatReceiptNo(receipt.receiptNo)} · {receiptDate.format(new Date(receipt.at))}
-            </p>
+            <p className="text-tertiary">Số {formatReceiptNo(receipt.receiptNo)}</p>
+            <p className="text-tertiary">Ngày {receiptDate.format(new Date(receipt.at))}</p>
         </header>
         <dl className="mt-4">
             <Line label="Người nộp">{receipt.payer}</Line>
-            <Line label="Căn hộ">
-                {receipt.apartmentCode}
-                {receipt.householdCode && ` · hộ khẩu ${receipt.householdCode}`}
-            </Line>
+            <Line label="Căn hộ">{receipt.apartmentCode}</Line>
+            {receipt.householdCode && <Line label="Hộ khẩu">{receipt.householdCode}</Line>}
             {receipt.owner && <Line label="Chủ sở hữu">{receipt.owner}</Line>}
-            <Line label="Khoản thu">
-                {receipt.fee.name} · kỳ {formatPeriod(receipt.fee.period)}
-            </Line>
+            <Line label="Khoản thu">{receipt.fee.name}</Line>
+            <Line label="Kỳ thu">{formatPeriod(receipt.fee.period)}</Line>
             <Line label="Số tiền">{formatMoney(receipt.amount)}</Line>
             <Line label="Bằng chữ">
                 <span className="italic">{receipt.amountInWords}</span>

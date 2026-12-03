@@ -1,5 +1,6 @@
-import { useRef } from "react";
+import { type ReactNode, useRef } from "react";
 import { Car01, DotsVertical, Edit05, Pencil01, Plus, ReceiptCheck, RefreshCw01, SearchLg, Trash01, Upload01 } from "@untitledui/icons";
+import { EmptyValue } from "@/components/ui/empty-value";
 import { AppModal } from "@/components/ui/modals/app-modal";
 import { ConfirmDialog } from "@/components/ui/modals/confirm-dialog";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
@@ -12,6 +13,7 @@ import { ButtonUtility } from "@/components/untitledui/base/buttons/button-utili
 import { Dropdown } from "@/components/untitledui/base/dropdown/dropdown";
 import { Input } from "@/components/untitledui/base/input/input";
 import { TextArea } from "@/components/untitledui/base/textarea/textarea";
+import { VEHICLE_ICONS, VEHICLE_TYPES } from "@/features/resident-management";
 import { FEE_TYPES, type FeeSummary, type FeeType, formatDate, formatMoney, formatPeriod, isUtility } from "../models/billing.model";
 import { useFeesViewModel } from "../viewmodels/use-fees-view-model";
 import { useParkingRatesViewModel } from "../viewmodels/use-parking-rates-view-model";
@@ -59,10 +61,23 @@ const FeeActions = ({ fee, edit, sync, amounts, remove }: FeeActionsProps) => (
     </Dropdown.Root>
 );
 
-const formatRate = (fee: FeeSummary) => {
+const formatRate = (fee: FeeSummary): ReactNode => {
     if (fee.type === "parking") {
         const rates = fee.parkingRates;
-        return rates ? `${formatMoney(rates.motorbike)}/xe máy · ${formatMoney(rates.car)}/ô tô` : "—";
+        if (!rates) return <EmptyValue />;
+        return (
+            <span className="flex flex-col gap-0.5">
+                {(["motorbike", "car"] as const).map((type) => {
+                    const Icon = VEHICLE_ICONS[type];
+                    return (
+                        <span key={type} className="inline-flex items-center gap-1.5">
+                            <Icon className="size-4 text-fg-quaternary" aria-label={VEHICLE_TYPES[type]} />
+                            {formatMoney(rates[type])}
+                        </span>
+                    );
+                })}
+            </span>
+        );
     }
     if (isUtility(fee.type)) return "Theo thông báo nhà cung cấp";
     return formatMoney(fee.rate) + (fee.type === "contribution" ? "" : "/m²");
@@ -319,7 +334,7 @@ const UtilityAmountsModal = ({ vm, fee }: { vm: ReturnType<typeof useFeesViewMod
             size="md"
             scrollBody
             title="Nhập số tiền thu hộ"
-            description={`${fee.name} · kỳ ${formatPeriod(fee.period)}. Để trống căn không phát sinh. Căn đã nộp tiền không sửa được.`}
+            description={`${fee.name} - kỳ ${formatPeriod(fee.period)}. Để trống căn không phát sinh. Căn đã nộp tiền không sửa được.`}
             onSubmit={vm.amountsReady ? vm.saveAmounts : undefined}
             footer={
                 <>
@@ -327,7 +342,7 @@ const UtilityAmountsModal = ({ vm, fee }: { vm: ReturnType<typeof useFeesViewMod
                         Hủy
                     </Button>
                     <Button type="submit" isLoading={vm.busy} isDisabled={!vm.amountsReady}>
-                        Lưu · {formatMoney(total)}
+                        Lưu ({formatMoney(total)})
                     </Button>
                 </>
             }
@@ -335,7 +350,7 @@ const UtilityAmountsModal = ({ vm, fee }: { vm: ReturnType<typeof useFeesViewMod
             <div className="flex flex-col gap-2 rounded-lg bg-secondary p-3 text-sm text-secondary">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                     <span>
-                        Nhập từ file CSV: mỗi dòng <code className="font-semibold">mã căn, số tiền</code> ·{" "}
+                        Nhập từ file CSV: mỗi dòng <code className="font-semibold">mã căn, số tiền</code>.{" "}
                         <a href="/samples/thu-ho-mau.csv" download className="font-semibold text-brand-secondary hover:underline">
                             Tải file mẫu
                         </a>
@@ -384,7 +399,7 @@ const UtilityAmountsModal = ({ vm, fee }: { vm: ReturnType<typeof useFeesViewMod
                     {vm.apartments.map((apartment) => (
                         <Input
                             key={apartment.id}
-                            label={`Căn ${apartment.code}${apartment.owner ? " · " + apartment.owner : ""}`}
+                            label={`Căn ${apartment.code}${apartment.owner ? " - " + apartment.owner : ""}`}
                             inputMode="numeric"
                             placeholder="Không phát sinh"
                             isDisabled={vm.busy || vm.paidApartments.has(apartment.id)}

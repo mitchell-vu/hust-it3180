@@ -64,7 +64,7 @@ export interface ResidenceDefinition<K extends ResidenceKind> {
 
 const dateFormat = new Intl.DateTimeFormat("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" });
 
-const birthLabel = ({ name, birthDate }: { name: string; birthDate: string }) => `${name} · ${dateFormat.format(new Date(birthDate))}`;
+const birthLabel = ({ name, birthDate }: { name: string; birthDate: string }) => `${name} - ${dateFormat.format(new Date(birthDate))}`;
 
 const toDateInput = (value: string) => (/^\d{4}-\d{2}-\d{2}$/.test(value) ? value.split("-").reverse().join("/") : value);
 const fromDateInput = (value: string) => {
@@ -192,7 +192,7 @@ export const stayDefinition: ResidenceDefinition<"stays"> = {
     title: "Tạm trú / Tạm vắng",
     singular: "đăng ký cư trú",
     empty: { residentId: "", guestName: "", guestIdentity: "", type: "temporary", start: "", end: "", address: "", reason: "" },
-    name: (record) => STAY_TYPES[record.type] + " · " + toDateInput(record.start),
+    name: (record) => STAY_TYPES[record.type] + " - " + toDateInput(record.start),
     columns: ["residentId", "type", "start", "end", "address"],
     dateRange: { start: "start", end: "end" },
     fields: [
@@ -263,7 +263,7 @@ export const vehicleDefinition: ResidenceDefinition<"vehicles"> = {
             key: "apartmentId",
             label: "Căn hộ",
             required: true,
-            lookup: { source: "apartments", label: ({ code, owner }) => code + (owner ? " · " + owner : ""), emptyHint: "Chưa có căn hộ. Thêm căn hộ trước." },
+            lookup: { source: "apartments", label: ({ code, owner }) => code + (owner ? " - " + owner : ""), emptyHint: "Chưa có căn hộ. Thêm căn hộ trước." },
             display: (record) => record.apartmentCode,
         },
         { key: "owner", label: "Chủ xe" },

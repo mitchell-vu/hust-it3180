@@ -1,9 +1,12 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { Bank, BellRinging01, CheckCircle, Globe01, Mail01, Printer, SearchLg, SlashCircle01 } from "@untitledui/icons";
+import { EmptyValue } from "@/components/ui/empty-value";
+import { InlineMeta } from "@/components/ui/inline-meta";
 import { MetricGrid } from "@/components/ui/metric-grid";
 import { AppModal } from "@/components/ui/modals/app-modal";
 import { ConfirmDialog } from "@/components/ui/modals/confirm-dialog";
+import { orEmpty } from "@/components/ui/or-empty";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { StatusView } from "@/components/ui/status-view";
 import { PaginatedTableCardRoot } from "@/components/ui/table/paginated-table-card-root";
@@ -16,7 +19,7 @@ import { Input } from "@/components/untitledui/base/input/input";
 import { ComboBox } from "@/components/untitledui/base/select/combobox";
 import { Select } from "@/components/untitledui/base/select/select";
 import { formatMoney, formatPeriod, formatReceiptNo } from "../models/billing.model";
-import { NOTICE_STATUSES, ONLINE_PAYMENT_STATUSES, type OnlinePaymentStatus } from "../models/notice.model";
+import { NOTICE_STATUSES, type NoticeStatus, ONLINE_PAYMENT_STATUSES, type OnlinePaymentStatus } from "../models/notice.model";
 import { NOTICE_FILTERS, useNoticesViewModel } from "../viewmodels/use-notices-view-model";
 import { useOnlinePaymentsViewModel } from "../viewmodels/use-online-payments-view-model";
 import { usePaymentSettingsViewModel } from "../viewmodels/use-payment-settings-view-model";
@@ -28,8 +31,9 @@ import "./receipt-print.css";
 
 type Tab = "notices" | "online";
 const dateTime = new Intl.DateTimeFormat("vi-VN", { dateStyle: "short", timeStyle: "short", timeZone: "Asia/Ho_Chi_Minh" });
-const noticeColumns = ["Căn hộ", "Chủ hộ", "Email", "Còn phải nộp", "Trạng thái", "Đã báo · nhắc", "Lần gửi gần nhất", ""];
-const onlineColumns = ["Thời điểm", "Mã giao dịch", "Số tiền", "Nội dung", "Trạng thái", "Ghi nhận / ghi chú", ""];
+const noticeColumns = ["Căn hộ", "Chủ hộ", "Email", "Còn phải nộp", "Trạng thái", "Đã báo", "Đã nhắc", "Lần gửi gần nhất", "Kết quả gửi", ""];
+const onlineColumns = ["Thời điểm", "Mã giao dịch", "Số tiền", "Nội dung", "Trạng thái", "Biên lai", "Căn hộ", "Khoản thu", "Kỳ thu", "Ghi chú", ""];
+const SEND_COLORS: Record<NoticeStatus, "success" | "error" | "gray"> = { sent: "success", failed: "error", skipped: "gray" };
 const ONLINE_COLORS: Record<OnlinePaymentStatus, "success" | "warning" | "gray"> = { matched: "success", unmatched: "warning", ignored: "gray" };
 
 /** Ô chọn đợt thu dùng chung cho hai tab. */
@@ -125,8 +129,8 @@ const NoticesTab = ({ onOpenSettings }: { onOpenSettings: () => void }) => {
                         onAction: () => vm.openPreview(item),
                         cells: [
                             item.apartmentCode,
-                            item.headName || item.owner || "—",
-                            item.email || <span className="text-tertiary">Chưa có</span>,
+                            orEmpty(item.headName || item.owner),
+                            item.email || <EmptyValue label="Chưa có email" />,
                             formatMoney(item.remaining),
                             item.remaining === 0 ? (
                                 <BadgeWithDot type="modern" size="sm" color="success">
@@ -141,10 +145,16 @@ const NoticesTab = ({ onOpenSettings }: { onOpenSettings: () => void }) => {
                                     Chưa nộp đủ
                                 </BadgeWithDot>
                             ),
-                            `${item.history.notices} · ${item.history.reminders}`,
-                            item.history.lastSentAt
-                                ? `${dateTime.format(new Date(item.history.lastSentAt))} · ${NOTICE_STATUSES[item.history.lastStatus!]}`
-                                : "—",
+                            orEmpty(item.history.notices, { zeroIsEmpty: true }),
+                            orEmpty(item.history.reminders, { zeroIsEmpty: true }),
+                            item.history.lastSentAt ? dateTime.format(new Date(item.history.lastSentAt)) : <EmptyValue />,
+                            item.history.lastStatus ? (
+                                <BadgeWithDot type="modern" size="sm" color={SEND_COLORS[item.history.lastStatus]}>
+                                    {NOTICE_STATUSES[item.history.lastStatus]}
+                                </BadgeWithDot>
+                            ) : (
+                                <EmptyValue />
+                            ),
                             <Button size="sm" color="secondary" onPress={() => vm.openPreview(item)}>
                                 Xem phiếu
                             </Button>,
@@ -158,10 +168,10 @@ const NoticesTab = ({ onOpenSettings }: { onOpenSettings: () => void }) => {
                     isOpen
                     onClose={vm.closePreview}
                     icon={Mail01}
-                    size="md"
+                    size="lg"
                     scrollBody
                     title="Phiếu thông báo"
-                    description={`Căn ${vm.preview.apartmentCode} · ${notices.fee.name} · ${formatPeriod(notices.fee.period)}`}
+                    description={<InlineMeta items={[`Căn ${vm.preview.apartmentCode}`, notices.fee.name, `Kỳ ${formatPeriod(notices.fee.period)}`]} />}
                     footer={
                         <>
                             <Button
@@ -255,9 +265,11 @@ const OnlinePaymentsTab = () => {
                             <BadgeWithDot type="modern" size="sm" color={ONLINE_COLORS[item.status]}>
                                 {ONLINE_PAYMENT_STATUSES[item.status]}
                             </BadgeWithDot>,
-                            item.payment
-                                ? `${formatReceiptNo(item.payment.receiptNo)} · căn ${item.payment.apartmentCode} · ${item.payment.feeName} ${formatPeriod(item.payment.period)}`
-                                : item.note || "—",
+                            item.payment ? formatReceiptNo(item.payment.receiptNo) : <EmptyValue />,
+                            orEmpty(item.payment?.apartmentCode),
+                            orEmpty(item.payment?.feeName),
+                            item.payment ? formatPeriod(item.payment.period) : <EmptyValue />,
+                            orEmpty(item.note),
                             item.status === "unmatched" ? (
                                 <div className="flex gap-3">
                                     <Button size="sm" color="secondary" onPress={() => vm.startAssign(item)}>
@@ -267,9 +279,7 @@ const OnlinePaymentsTab = () => {
                                         Bỏ qua
                                     </Button>
                                 </div>
-                            ) : (
-                                ""
-                            ),
+                            ) : null,
                         ],
                     }))}
                 />
@@ -282,7 +292,7 @@ const OnlinePaymentsTab = () => {
                     icon={assigning ? CheckCircle : SlashCircle01}
                     size="md"
                     title={assigning ? "Gán giao dịch vào căn hộ" : "Bỏ qua giao dịch"}
-                    description={`${formatMoney(payment.amount)} · ${payment.externalId} · “${payment.content}”`}
+                    description={<InlineMeta items={[formatMoney(payment.amount), payment.externalId, `“${payment.content}”`]} />}
                     onSubmit={vm.submit}
                     footer={
                         <>

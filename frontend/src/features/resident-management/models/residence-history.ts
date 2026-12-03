@@ -9,22 +9,44 @@ import {
 } from "./residence-fields";
 import type { ResidenceHistoryEntry, ResidenceKind, ResidenceRecord } from "./residence.model";
 
-const describe = <K extends ResidenceKind>(definition: ResidenceDefinition<K>, before?: ResidenceRecord<K>, after?: ResidenceRecord<K>): string => {
-    if (!after && before) return `Xóa ${definition.singular} ${definition.name(before)}`;
-    if (!before && after) return `Thêm ${definition.singular} ${definition.name(after)}`;
-    if (!before || !after) return "";
+export type HistoryAction = "create" | "update" | "delete";
 
-    const changes = definition.fields.flatMap((field) => {
-        if (Reflect.get(before, field.key) === Reflect.get(after, field.key)) return [];
-        const previous = displayField(field, before) || "—";
-        const current = displayField(field, after) || "—";
-        return [`${field.label}: ${previous} → ${current}`];
-    });
-    return `${definition.name(after)} · ${changes.join("; ")}`;
+export interface HistoryFieldChange {
+    label: string;
+    /** Rỗng = trước / sau đó chưa có giá trị. */
+    from: string;
+    to: string;
+}
+
+export interface HistoryDescription {
+    action: HistoryAction;
+    /** Loại hồ sơ, ví dụ "hộ khẩu". */
+    subject: string;
+    /** Tên hồ sơ, ví dụ "HK-901". */
+    name: string;
+    changes: HistoryFieldChange[];
+}
+
+const describe = <K extends ResidenceKind>(
+    definition: ResidenceDefinition<K>,
+    before?: ResidenceRecord<K>,
+    after?: ResidenceRecord<K>,
+): HistoryDescription | undefined => {
+    const subject = definition.singular;
+    if (!after && before) return { action: "delete", subject, name: definition.name(before), changes: [] };
+    if (!before && after) return { action: "create", subject, name: definition.name(after), changes: [] };
+    if (!before || !after) return undefined;
+
+    const changes = definition.fields.flatMap((field) =>
+        Reflect.get(before, field.key) === Reflect.get(after, field.key)
+            ? []
+            : [{ label: field.label, from: displayField(field, before), to: displayField(field, after) }],
+    );
+    return { action: "update", subject, name: definition.name(after), changes };
 };
 
 /**
- * Câu mô tả cho từng mục lịch sử của một hồ sơ (backend đã lọc đúng hồ sơ, kể cả thay đổi của thành viên trong hộ).
+ * Mô tả có cấu trúc cho từng mục lịch sử của một hồ sơ (backend đã lọc đúng hồ sơ, kể cả thay đổi của thành viên trong hộ).
  * Ảnh chụp `before` / `after` có dạng response của API nên đã kèm nhãn (mã căn, tên chủ hộ…) tại thời điểm thay đổi,
  * kể cả khi bản ghi liên kết đã bị xoá.
  */
@@ -33,14 +55,14 @@ export const describeHistory = (entries: ResidenceHistoryEntry[]) =>
         const { change } = entry;
         switch (change.kind) {
             case "apartments":
-                return { ...entry, text: describe(apartmentDefinition, change.before, change.after) };
+                return { ...entry, description: describe(apartmentDefinition, change.before, change.after) };
             case "households":
-                return { ...entry, text: describe(householdDefinition, change.before, change.after) };
+                return { ...entry, description: describe(householdDefinition, change.before, change.after) };
             case "stays":
-                return { ...entry, text: describe(stayDefinition, change.before, change.after) };
+                return { ...entry, description: describe(stayDefinition, change.before, change.after) };
             case "vehicles":
-                return { ...entry, text: describe(vehicleDefinition, change.before, change.after) };
+                return { ...entry, description: describe(vehicleDefinition, change.before, change.after) };
             case "residents":
-                return { ...entry, text: describe(residentDefinition, change.before, change.after) };
+                return { ...entry, description: describe(residentDefinition, change.before, change.after) };
         }
     });

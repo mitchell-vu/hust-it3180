@@ -71,7 +71,7 @@ export const useOnlinePaymentsViewModel = (enabled: boolean) => {
         },
         apartmentItems: (feeQuery.data?.rows ?? []).map((row) => ({
             id: row.apartmentId,
-            label: `${row.apartmentCode}${row.owner ? " · " + row.owner : ""} — còn ${formatMoney(row.remaining)}`,
+            label: `${row.apartmentCode}${row.owner ? " - " + row.owner : ""} — còn ${formatMoney(row.remaining)}`,
         })),
         apartmentsLoading: assigning && feeQuery.isFetching,
         note,

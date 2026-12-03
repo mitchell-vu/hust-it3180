@@ -15,7 +15,7 @@ const EMPTY_PAYMENT: PaymentDraft = { amount: "", payer: "", note: "" };
 const FEE_OPTION_COUNT = 20;
 const LATEST_FEES: FeeListQuery = { search: "", page: 1, pageSize: FEE_OPTION_COUNT };
 
-const feeLabel = (fee: Pick<FeeBase, "name" | "period">) => `${fee.name} · ${formatPeriod(fee.period)}`;
+const feeLabel = (fee: Pick<FeeBase, "name" | "period">) => `${fee.name} - ${formatPeriod(fee.period)}`;
 
 export const useFeeLedgerViewModel = () => {
     const billing = useBillingViewModel();

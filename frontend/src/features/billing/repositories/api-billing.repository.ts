@@ -258,7 +258,7 @@ export class ApiBillingRepository implements BillingRepository {
         );
         return dto.items.map((item) => ({
             id: item.apartmentId,
-            label: item.apartmentCode + (item.householdCode ? ` · ${item.householdCode}` : "") + (item.ownerName ? ` · ${item.ownerName}` : ""),
+            label: item.apartmentCode + (item.householdCode ? ` - ${item.householdCode}` : "") + (item.ownerName ? ` - ${item.ownerName}` : ""),
         }));
     }
 

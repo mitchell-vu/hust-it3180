@@ -1,5 +1,6 @@
 import { AlertCircle, DotsVertical, Lock01, LockUnlocked01, Plus, SearchLg, Trash01, Users01 } from "@untitledui/icons";
 import { ConfirmDialog } from "@/components/ui/modals/confirm-dialog";
+import { orEmpty } from "@/components/ui/or-empty";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton/skeleton";
 import { PaginatedTableCardRoot } from "@/components/ui/table/paginated-table-card-root";
@@ -148,7 +149,7 @@ const UsersTable = ({ vm }: { vm: UserManagementViewModel }) => {
                                     {STATUS_LABELS[user.status]}
                                 </BadgeWithDot>
                             </Table.Cell>
-                            <Table.Cell className="whitespace-nowrap max-xl:hidden">{user.phone || "—"}</Table.Cell>
+                            <Table.Cell className="whitespace-nowrap max-xl:hidden">{orEmpty(user.phone)}</Table.Cell>
                             <Table.Cell className="whitespace-nowrap max-xl:hidden">{formatDate(user.createdAt)}</Table.Cell>
                             <Table.Cell className="px-4">
                                 <RowActions vm={vm} user={user} />

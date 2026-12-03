@@ -7,7 +7,7 @@ import { billingKeys } from "../billing.queries";
 import { type FeeBase, type FeeListQuery, formatPeriod } from "../models/billing.model";
 
 const LATEST_FEES: FeeListQuery = { search: "", page: 1, pageSize: 20 };
-const feeLabel = (fee: Pick<FeeBase, "name" | "period">) => `${fee.name} · ${formatPeriod(fee.period)}`;
+const feeLabel = (fee: Pick<FeeBase, "name" | "period">) => `${fee.name} - ${formatPeriod(fee.period)}`;
 
 /** Ô chọn đợt thu: mặc định đợt mới nhất, gõ để tìm theo tên ở backend (giống màn thu phí). */
 export const useFeePicker = (initialId = "") => {

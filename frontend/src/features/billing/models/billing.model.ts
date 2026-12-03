@@ -186,7 +186,7 @@ export type StatusColor = "success" | "warning" | "error" | "gray";
 export const getRowStatus = (fee: Pick<FeeBase, "type">, row: Pick<FeeRow, "completed" | "paid" | "overdue">): { label: string; color: StatusColor } => {
     if (fee.type === "contribution") return row.completed ? { label: "Đã đóng góp", color: "success" } : { label: "Chưa đóng góp", color: "gray" };
     if (row.completed) return { label: "Đã nộp đủ", color: "success" };
-    if (row.overdue) return { label: row.paid > 0 ? "Quá hạn · nộp thiếu" : "Quá hạn", color: "error" };
+    if (row.overdue) return { label: row.paid > 0 ? "Quá hạn - nộp thiếu" : "Quá hạn", color: "error" };
     return row.paid > 0 ? { label: "Nộp một phần", color: "warning" } : { label: "Chưa nộp", color: "gray" };
 };
 
@@ -214,9 +214,6 @@ export const validateVoidReason = (input: string) => {
     if (reason.length > 200) throw new ValidationError({ reason: "Lý do tối đa 200 ký tự." });
     return reason;
 };
-
-export const describeVehicles = (vehicles?: FeeRow["vehicles"]) =>
-    vehicles ? [vehicles.motorbike && `${vehicles.motorbike} xe máy`, vehicles.car && `${vehicles.car} ô tô`].filter(Boolean).join(" · ") : "";
 
 export const validateParkingRates = (draft: ParkingRatesDraft): ParkingRates => {
     const errors: Partial<Record<keyof ParkingRates, string>> = {};

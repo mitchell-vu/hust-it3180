@@ -69,7 +69,7 @@ export const useApartmentHouseholds = (repository: ResidenceRepository, apartmen
     return { households: result.data?.items ?? [], loading: result.isPending, error: result.isError ? getErrorMessage(result.error) : undefined };
 };
 
-/** Lịch sử thay đổi của một hồ sơ, đã đổi thành câu mô tả. */
+/** Lịch sử thay đổi của một hồ sơ, kèm mô tả từng thay đổi. */
 export const useResidenceHistory = (repository: ResidenceRepository, kind: ResidenceKind, recordId: string) => {
     const result = useQuery({ queryKey: residenceKeys.history(kind, recordId), queryFn: () => repository.history(kind, recordId) });
     return {

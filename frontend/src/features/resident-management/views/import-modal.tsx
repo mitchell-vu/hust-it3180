@@ -1,5 +1,6 @@
 import { useRef } from "react";
 import { Upload01 } from "@untitledui/icons";
+import { InlineMeta } from "@/components/ui/inline-meta";
 import { AppModal } from "@/components/ui/modals/app-modal";
 import { Button } from "@/components/untitledui/base/buttons/button";
 import { IMPORT_DEFINITIONS, type ImportKind, describeImport } from "../models/residence-import.model";
@@ -76,11 +77,7 @@ export const ImportModal = ({ kind, vm }: { kind: ImportKind; vm: ReturnType<typ
                         <ul className="flex flex-col divide-y divide-secondary rounded-lg border border-secondary">
                             {vm.errorRows.slice(0, MAX_LISTED_ERRORS).map((row) => (
                                 <li key={row.line} className="px-3 py-2">
-                                    <span className="font-medium text-primary">
-                                        Dòng {row.line}
-                                        {row.key && ` · ${row.key}`}
-                                        {row.label && ` · ${row.label}`}
-                                    </span>
+                                    <InlineMeta className="font-medium text-primary" items={[`Dòng ${row.line}`, row.key, row.label]} />
                                     <ul className="mt-0.5 list-disc pl-5 text-error-primary">
                                         {row.errors.map((message) => (
                                             <li key={message}>{message}</li>

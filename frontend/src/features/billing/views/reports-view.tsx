@@ -1,6 +1,9 @@
 import { AlertCircle, BarChartSquare02, Calendar, Clock, CoinsHand, Download01, Globe01, HeartHand, ReceiptCheck, XCircle } from "@untitledui/icons";
+import { EmptyValue } from "@/components/ui/empty-value";
+import { InlineMeta } from "@/components/ui/inline-meta";
 import { MetricGrid } from "@/components/ui/metric-grid";
 import { AppModal } from "@/components/ui/modals/app-modal";
+import { orEmpty } from "@/components/ui/or-empty";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { StatusView } from "@/components/ui/status-view";
 import { PaginatedTableCardRoot } from "@/components/ui/table/paginated-table-card-root";
@@ -23,7 +26,7 @@ const feeColumns = ["Khoản thu", "Loại", "Kỳ thu", "Hạn nộp", "Phải 
 const debtColumns = ["Căn hộ", "Hộ khẩu", "Khoản thu", "Kỳ thu", "Hạn nộp", "Còn nợ", "Trạng thái"];
 const statementColumns = ["Kỳ thu", "Khoản thu", "Loại", "Hạn nộp", "Phải thu", "Đã thu", "Còn lại", "Trạng thái", "Lần nộp", ""];
 const dayColumns = ["Ngày thu", "Số giao dịch", "Số tiền"];
-const reconciliationColumns = ["Số biên lai", "Thời điểm thu", "Căn hộ", "Khoản thu", "Người nộp", "Số tiền", "Hình thức", "Người thu", "Trạng thái"];
+const reconciliationColumns = ["Số biên lai", "Thời điểm thu", "Căn hộ", "Khoản thu", "Kỳ thu", "Người nộp", "Số tiền", "Hình thức", "Người thu", "Trạng thái"];
 const paymentDate = new Intl.DateTimeFormat("vi-VN", { dateStyle: "short", timeStyle: "short", timeZone: "Asia/Ho_Chi_Minh" });
 
 /** Thanh tỉ lệ chỉ hiện phần trăm; số căn cụ thể nằm trong tooltip. */
@@ -134,16 +137,16 @@ export const ReportsView = () => {
                                         FEE_TYPES[fee.type],
                                         formatPeriod(fee.period),
                                         formatDate(fee.dueDate),
-                                        fee.type === "contribution" ? "—" : formatMoney(due),
+                                        fee.type === "contribution" ? <EmptyValue /> : formatMoney(due),
                                         formatMoney(paid),
-                                        fee.type === "contribution" ? "—" : formatMoney(remaining),
+                                        fee.type === "contribution" ? <EmptyValue /> : formatMoney(remaining),
                                         <CompletionRate completed={completed} count={count} contribution={fee.type === "contribution"} />,
                                         overdue ? (
                                             <BadgeWithDot type="modern" size="sm" color="error">
                                                 {overdue} căn
                                             </BadgeWithDot>
                                         ) : (
-                                            "—"
+                                            <EmptyValue />
                                         ),
                                     ],
                                 }))}
@@ -173,7 +176,7 @@ export const ReportsView = () => {
                                         },
                                         cells: [
                                             row.apartmentCode,
-                                            row.householdCode || "—",
+                                            orEmpty(row.householdCode),
                                             row.fee.name,
                                             formatPeriod(row.fee.period),
                                             formatDate(row.fee.dueDate),
@@ -199,7 +202,7 @@ export const ReportsView = () => {
                                             ? "Theo người thu: " +
                                               vm.paymentReport.byCollector
                                                   .map((row) => `${row.collectedBy || "Trực tuyến"} ${formatMoney(row.amount)} (${row.count})`)
-                                                  .join(" · ")
+                                                  .join(" - ")
                                             : undefined
                                     }
                                 />
@@ -238,7 +241,8 @@ export const ReportsView = () => {
                                             formatReceiptNo(row.receiptNo),
                                             formatPaidAt(row.at),
                                             row.apartmentCode,
-                                            `${row.fee.name} · ${formatPeriod(row.fee.period)}`,
+                                            row.fee.name,
+                                            formatPeriod(row.fee.period),
                                             row.payer,
                                             <span className={row.voided ? "text-tertiary line-through" : undefined}>{formatMoney(row.amount)}</span>,
                                             PAYMENT_SOURCES[row.source],
@@ -265,7 +269,7 @@ export const ReportsView = () => {
                                 <TableCard.Header
                                     title={vm.apartment ? `Bảng kê căn ${vm.apartment.label}` : "Bảng kê theo căn hộ"}
                                     badge={vm.loading ? undefined : String(vm.statement.length)}
-                                    description={`Phải thu ${formatMoney(statementTotals.due)} · đã thu ${formatMoney(statementTotals.paid)} · còn lại ${formatMoney(statementTotals.remaining)}`}
+                                    description={`Phải thu ${formatMoney(statementTotals.due)} - Đã thu ${formatMoney(statementTotals.paid)} - Còn lại ${formatMoney(statementTotals.remaining)}`}
                                 />
                                 <BillingTable
                                     title="Bảng kê theo căn hộ"
@@ -284,13 +288,13 @@ export const ReportsView = () => {
                                                 row.fee.name,
                                                 FEE_TYPES[row.fee.type],
                                                 formatDate(row.fee.dueDate),
-                                                isContribution ? "—" : formatMoney(row.due),
+                                                isContribution ? <EmptyValue /> : formatMoney(row.due),
                                                 formatMoney(row.paid),
-                                                isContribution ? "—" : formatMoney(row.remaining),
+                                                isContribution ? <EmptyValue /> : formatMoney(row.remaining),
                                                 <BadgeWithDot type="modern" size="sm" color={status.color}>
                                                     {status.label}
                                                 </BadgeWithDot>,
-                                                paidCount || "—",
+                                                orEmpty(paidCount, { zeroIsEmpty: true }),
                                                 <Button size="sm" color="secondary" onPress={() => vm.openPayments(row)}>
                                                     Chi tiết
                                                 </Button>,
@@ -311,7 +315,9 @@ export const ReportsView = () => {
                     size="md"
                     scrollBody
                     title="Các lần nộp"
-                    description={`${vm.paymentsOf.fee.name} · kỳ ${formatPeriod(vm.paymentsOf.fee.period)} · căn ${vm.paymentsOf.apartmentCode}`}
+                    description={
+                        <InlineMeta items={[vm.paymentsOf.fee.name, `Kỳ ${formatPeriod(vm.paymentsOf.fee.period)}`, `Căn ${vm.paymentsOf.apartmentCode}`]} />
+                    }
                     footer={
                         <Button color="secondary" onPress={vm.closePayments}>
                             Đóng
@@ -323,13 +329,18 @@ export const ReportsView = () => {
                             {vm.paymentsOf.payments.map((payment) => (
                                 <li key={payment.id} className="flex items-start justify-between gap-3">
                                     <div className="flex min-w-0 flex-col">
-                                        <span className={payment.voided ? "text-tertiary line-through" : "font-medium text-primary"}>
-                                            {formatMoney(payment.amount)} · {payment.payer}
-                                        </span>
-                                        <span className="text-tertiary">
-                                            {formatReceiptNo(payment.receiptNo)} · <time dateTime={payment.at}>{paymentDate.format(new Date(payment.at))}</time>
-                                            {payment.note && ` · ${payment.note}`}
-                                        </span>
+                                        <InlineMeta
+                                            className={payment.voided ? "text-tertiary line-through" : "font-medium text-primary"}
+                                            items={[formatMoney(payment.amount), payment.payer]}
+                                        />
+                                        <InlineMeta
+                                            className="text-tertiary"
+                                            items={[
+                                                formatReceiptNo(payment.receiptNo),
+                                                <time dateTime={payment.at}>{paymentDate.format(new Date(payment.at))}</time>,
+                                                payment.note,
+                                            ]}
+                                        />
                                         {payment.voided && <span className="text-error-primary">Đã huỷ: {payment.voided.reason}</span>}
                                     </div>
                                     {vm.canViewReceipt && (

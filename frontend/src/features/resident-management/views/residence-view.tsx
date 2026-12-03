@@ -1,5 +1,6 @@
 import { Building07, Car01, DotsVertical, HomeLine, Passport, Pencil01, Plus, SearchLg, Trash01, Upload01, Users01 } from "@untitledui/icons";
 import { ConfirmDialog } from "@/components/ui/modals/confirm-dialog";
+import { orEmpty } from "@/components/ui/or-empty";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton/skeleton";
 import { StatusView } from "@/components/ui/status-view";
@@ -20,7 +21,7 @@ import {
     vehicleDefinition,
 } from "../models/residence-fields";
 import type { ImportKind } from "../models/residence-import.model";
-import type { ResidenceKind } from "../models/residence.model";
+import type { ResidenceKind, ResidenceRecord } from "../models/residence.model";
 import { residenceRepository } from "../resident-management.container";
 import { useImportViewModel } from "../viewmodels/use-import-view-model";
 import { useResidenceViewModel } from "../viewmodels/use-residence-view-model";
@@ -28,6 +29,7 @@ import { HouseholdMembers } from "./household-members";
 import { ImportModal } from "./import-modal";
 import { ResidenceContext } from "./residence-context";
 import { ResidenceEditorModal } from "./residence-editor-modal";
+import { VehicleTypeBadge } from "./vehicle-type-badge";
 
 const SKELETON_ROWS = ["loading-1", "loading-2", "loading-3", "loading-4", "loading-5"];
 
@@ -150,11 +152,15 @@ const ResidenceView = <K extends ResidenceKind>({ kind, definition }: { kind: K;
                                     <Table.Row id={record.id} onAction={() => vm.openEdit(record)} className="cursor-pointer">
                                         {columns.map((field) => (
                                             <Table.Cell key={field.key} className={NOWRAP_KEYS.has(field.key) ? "whitespace-nowrap" : undefined}>
-                                                {displayField(field, record) || "—"}
+                                                {kind === "vehicles" && field.key === "type" ? (
+                                                    <VehicleTypeBadge type={(record as ResidenceRecord<"vehicles">).type} />
+                                                ) : (
+                                                    orEmpty(displayField(field, record))
+                                                )}
                                             </Table.Cell>
                                         ))}
                                         {definition.extraColumns?.map((column) => (
-                                            <Table.Cell key={column.id}>{column.display(record)}</Table.Cell>
+                                            <Table.Cell key={column.id}>{orEmpty(column.display(record))}</Table.Cell>
                                         ))}
                                         <Table.Cell className="px-4">
                                             <ResidenceRowActions

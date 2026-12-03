@@ -22,7 +22,7 @@ interface AppModalProps {
     /** Đang xử lý: không cho đóng bằng click ra ngoài / Esc. */
     isBusy?: boolean;
     /** Độ rộng tối đa trên desktop. */
-    size?: "sm" | "md";
+    size?: "sm" | "md" | "lg";
     /** Chỉ cuộn nội dung, giữ tiêu đề và chân modal trong vùng hiển thị. */
     scrollBody?: boolean;
 }
@@ -63,7 +63,7 @@ export const AppModal = ({
 
     return (
         <ModalOverlay isOpen={isOpen} onOpenChange={(open) => !open && !isBusy && onClose()} isDismissable={!isBusy} isKeyboardDismissDisabled={isBusy}>
-            <Modal className={cx(size === "md" ? "sm:max-w-140" : "sm:max-w-100", scrollBody && "max-sm:overflow-y-hidden")}>
+            <Modal className={cx(size === "lg" ? "sm:max-w-180" : size === "md" ? "sm:max-w-140" : "sm:max-w-100", scrollBody && "max-sm:overflow-y-hidden")}>
                 <Dialog className={scrollBody ? "flex flex-col overflow-y-hidden" : undefined}>
                     <CloseButton size="sm" label="Đóng" onPress={onClose} isDisabled={isBusy} className="absolute top-3 right-3 sm:top-4 sm:right-4" />
 
