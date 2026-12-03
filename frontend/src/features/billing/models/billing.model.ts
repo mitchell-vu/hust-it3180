@@ -85,10 +85,15 @@ export interface FeeRow {
     overdue: boolean;
 }
 
+export type PaymentSource = "manual" | "online";
+export const PAYMENT_SOURCES: Record<PaymentSource, string> = { manual: "Tại quầy", online: "Trực tuyến" };
+
 export interface Payment {
     id: string;
     /** Số biên lai, tăng dần theo thứ tự ghi nhận. */
     receiptNo: number;
+    /** manual: kế toán ghi nhận; online: tự ghi từ thanh toán trực tuyến. */
+    source: PaymentSource;
     apartmentId: string;
     amount: number;
     at: string;

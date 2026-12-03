@@ -28,7 +28,8 @@
     "test:e2e": "vitest run --config ./vitest.config.e2e.ts",
     "predb:seed": "prisma generate",
     "db:seed": "prisma db seed",
-    "db:deploy": "prisma migrate deploy"
+    "db:deploy": "prisma migrate deploy",
+    "payment:simulate": "node scripts/simulate-payment.mjs"
   },
   "dependencies": {
     "@nestjs/authentication": "^0.1.8",
@@ -43,6 +44,7 @@
     "@prisma/client": "^7.10.1",
     "dotenv": "^18.0.10",
     "prisma": "^7.10.1",
+    "qrcode": "^1.5.4",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
     "zod": "^4.6.7"
@@ -55,6 +57,7 @@
     "@standard-schema/spec": "^1.1.0",
     "@types/express": "^5.0.0",
     "@types/node": "^24.0.0",
+    "@types/qrcode": "^1.5.6",
     "@types/supertest": "^7.0.0",
     "@vitest/coverage-v8": "^4.1.2",
     "oxlint": "^1.58.0",

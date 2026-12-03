@@ -6,15 +6,27 @@ import { usePagination } from "@/core/use-pagination";
 import { useAuthSession } from "@/features/auth";
 import { billingRepository } from "../billing.container";
 import { billingKeys } from "../billing.queries";
-import { type ReportFilter, type StatementFilter, type StatementRow, debtsCsv, feeSummaryCsv, statementCsv } from "../models/billing-report.model";
+import {
+    type PaymentReportFilter,
+    type ReportFilter,
+    type StatementFilter,
+    type StatementRow,
+    currentMonthRange,
+    debtsCsv,
+    feeSummaryCsv,
+    paymentsCsv,
+    statementCsv,
+    validatePaymentRange,
+} from "../models/billing-report.model";
 import { FEE_TYPES, type FeeType, type Payment, formatPeriod, todayIso } from "../models/billing.model";
 import type { ReceiptTarget } from "./use-receipt-view-model";
 
-export type ReportTab = "fees" | "debts" | "apartment";
+export type ReportTab = "fees" | "debts" | "payments" | "apartment";
 
 export const REPORT_TABS: { id: ReportTab; label: string }[] = [
     { id: "fees", label: "Theo khoản thu" },
     { id: "debts", label: "Công nợ" },
+    { id: "payments", label: "Đối soát" },
     { id: "apartment", label: "Theo căn hộ" },
 ];
 
@@ -34,6 +46,8 @@ export const useReportsViewModel = () => {
     const [receipt, setReceipt] = useState<ReceiptTarget>();
     const { can } = useAuthSession();
     const today = todayIso();
+    // Đối soát (UC-20): khoảng ngày thu thực tế, mặc định từ đầu tháng tới hôm nay.
+    const [range, setRange] = useState(() => currentMonthRange(today));
 
     const filter: ReportFilter = {
         period: period === "all" ? undefined : period,
@@ -72,13 +86,33 @@ export const useReportsViewModel = () => {
         enabled: tab === "apartment" && !!apartment && !rangeError,
     });
 
+    const rangeInvalid = validatePaymentRange(range);
+    const paymentFilter: PaymentReportFilter = { ...range, type: filter.type };
+    const paymentsQuery = useQuery({
+        queryKey: billingKeys.paymentReport(paymentFilter),
+        queryFn: () => billingRepository.paymentReport(paymentFilter),
+        placeholderData: keepPreviousData,
+        enabled: tab === "payments" && !rangeInvalid,
+    });
+
     const summaries = feeReport.data?.items ?? [];
     const debtRows = debts.data ?? [];
     const statement = statementQuery.data?.items ?? [];
     const summaryPage = usePagination(summaries);
     const debtPage = usePagination(debtRows);
     const statementPage = usePagination(statement);
-    const current = tab === "fees" ? feeReport : tab === "debts" ? debts : apartmentsQuery.isPending ? apartmentsQuery : statementQuery;
+    const paymentItems = paymentsQuery.data?.items ?? [];
+    const paymentPage = usePagination(paymentItems);
+    const current =
+        tab === "fees"
+            ? feeReport
+            : tab === "debts"
+              ? debts
+              : tab === "payments"
+                ? paymentsQuery
+                : apartmentsQuery.isPending
+                  ? apartmentsQuery
+                  : statementQuery;
     const failed = [feeReport, current].find((query) => query.isError && !query.data);
     const suffix = period === "all" ? "tat-ca-ky" : period;
     const rangeSuffix =
@@ -121,6 +155,14 @@ export const useReportsViewModel = () => {
         apartment,
         setApartmentId,
         statement,
+        range,
+        setFrom: (from: string) => setRange((current) => ({ ...current, from })),
+        setTo: (to: string) => setRange((current) => ({ ...current, to })),
+        dateRangeError: rangeInvalid,
+        paymentReport: paymentsQuery.data,
+        paymentPage,
+        /** Tổng tiền thu trực tuyến (còn hiệu lực) trong khoảng đang xem. */
+        onlineAmount: paymentItems.filter((item) => item.source === "online" && !item.voided).reduce((sum, item) => sum + item.amount, 0),
         paymentsOf,
         openPayments: setPaymentsOf,
         closePayments: () => setPaymentsOf(undefined),
@@ -133,6 +175,7 @@ export const useReportsViewModel = () => {
         exportCsv: () => {
             if (tab === "fees") downloadCsv(`thong-ke-khoan-thu-${suffix}`, feeSummaryCsv(summaries));
             else if (tab === "debts") downloadCsv(`cong-no-${suffix}`, debtsCsv(debtRows));
+            else if (tab === "payments") downloadCsv(`doi-soat-${range.from}-den-${range.to}`, paymentsCsv(paymentItems));
             else if (apartment) downloadCsv(`bang-ke-can-${apartment.label.split(" ")[0]}-${rangeSuffix}`, statementCsv(statement));
         },
     };

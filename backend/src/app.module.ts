@@ -11,6 +11,9 @@ import { AccountModule } from './modules/account/account.module.js';
 import { ApartmentsModule } from './modules/apartments/apartments.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { FeesModule } from './modules/fees/fees.module.js';
+import { OnlinePaymentsModule } from './modules/online-payments/online-payments.module.js';
+import { ImportsModule } from './modules/imports/imports.module.js';
+import { NoticesModule } from './modules/notices/notices.module.js';
 import { HouseholdsModule } from './modules/households/households.module.js';
 import { ResidenceChangesModule } from './modules/residence-changes/residence-changes.module.js';
 import { ReportsModule } from './modules/reports/reports.module.js';
@@ -54,6 +57,9 @@ import { PrismaModule } from './prisma/prisma.module.js';
     VehiclesModule,
     ResidenceChangesModule,
     FeesModule,
+    NoticesModule,
+    OnlinePaymentsModule,
+    ImportsModule,
     ReportsModule,
   ],
   providers: [

@@ -11,6 +11,8 @@ import {
 import { PAYMENT_INCLUDE } from '../fees/fees.repository.js';
 import type {
   DebtReport,
+  PaymentReport,
+  PaymentReportFilter,
   FeeReport,
   ReportApartments,
   ReportFilter,
@@ -35,6 +37,21 @@ const toStatementWhere = ({
       period: { gte: fromPeriod, lte: toPeriod },
     }),
 });
+
+/** Đầu ngày `date` (YYYY-MM-DD) theo giờ Việt Nam (UTC+7, không đổi giờ theo mùa). */
+const startOfVietnamDay = (date: string) => new Date(`${date}T00:00:00+07:00`);
+const vietnamDate = (instant: Date) =>
+  instant.toLocaleDateString('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' });
+
+/** Cộng dồn số tiền và số giao dịch theo khoá, giữ thứ tự gặp đầu tiên. */
+const tally = <K>(entries: { key: K; amount: number }[]) => {
+  const totals = new Map<K, { amount: number; count: number }>();
+  for (const { key, amount } of entries) {
+    const total = totals.get(key) ?? { amount: 0, count: 0 };
+    totals.set(key, { amount: total.amount + amount, count: total.count + 1 });
+  }
+  return [...totals];
+};
 
 /**
  * Thống kê thu phí, tính trên cùng sổ thu với màn thu phí (`loadLedger`), nên các con số luôn khớp nhau.
@@ -154,6 +171,71 @@ export class ReportsService {
         remaining: mandatory.reduce((sum, item) => sum + item.remaining, 0),
       },
       items,
+    };
+  }
+
+  /** Đối soát dòng tiền: giao dịch theo ngày ghi nhận thực tế, tổng theo ngày, loại khoản thu và người thu. */
+  async payments(filter: PaymentReportFilter): Promise<PaymentReport> {
+    const end = startOfVietnamDay(filter.to);
+    end.setUTCDate(end.getUTCDate() + 1);
+    const payments = await this.prisma.feePayment.findMany({
+      where: {
+        paidAt: { gte: startOfVietnamDay(filter.from), lt: end },
+        charge: filter.type ? { fee: { type: filter.type } } : undefined,
+      },
+      include: { charge: { include: { fee: true } } },
+      orderBy: [{ paidAt: 'asc' }, { receiptNo: 'asc' }],
+    });
+    const collectorIds = [
+      ...new Set(
+        payments.flatMap((payment) =>
+          payment.collectedById ? [payment.collectedById] : [],
+        ),
+      ),
+    ];
+    const users = collectorIds.length
+      ? await this.prisma.user.findMany({
+          where: { id: { in: collectorIds } },
+          select: { id: true, name: true },
+        })
+      : [];
+    const nameOf = (id: string | null) =>
+      users.find((user) => user.id === id)?.name ?? null;
+
+    const items = payments.map((payment) => ({
+      ...toPaymentResponse({ ...payment, charge: payment.charge }),
+      fee: toFeeBase(payment.charge.fee),
+      apartmentCode: payment.charge.apartmentCode,
+      householdCode: payment.charge.householdCode,
+      collectedByName: nameOf(payment.collectedById),
+    }));
+    const valid = items.filter((item) => !item.voidedAt);
+    return {
+      totals: {
+        amount: valid.reduce((sum, item) => sum + item.amount, 0),
+        count: valid.length,
+        voided: items.length - valid.length,
+      },
+      byDay: tally(
+        valid.map((item) => ({
+          key: vietnamDate(new Date(item.paidAt)),
+          amount: item.amount,
+        })),
+      ).map(([date, total]) => ({ date, ...total })),
+      byType: tally(
+        valid.map((item) => ({ key: item.fee.type, amount: item.amount })),
+      )
+        .map(([type, total]) => ({ type, ...total }))
+        .sort((a, b) => b.amount - a.amount),
+      byCollector: tally(
+        valid.map((item) => ({
+          key: item.collectedByName,
+          amount: item.amount,
+        })),
+      )
+        .map(([collectedByName, total]) => ({ collectedByName, ...total }))
+        .sort((a, b) => b.amount - a.amount),
+      items: items.reverse(),
     };
   }
 }

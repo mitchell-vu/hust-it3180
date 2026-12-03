@@ -1,3 +1,4 @@
+import type { ImportKind, ImportResult } from "../models/residence-import.model";
 import type { ResidenceDraft, ResidenceHistoryEntry, ResidenceKind, ResidenceListQuery, ResidencePage, ResidenceRecord } from "../models/residence.model";
 
 /**
@@ -7,6 +8,7 @@ import type { ResidenceDraft, ResidenceHistoryEntry, ResidenceKind, ResidenceLis
  *   PATCH  /<kind>/:id      → save (có id)
  *   DELETE /<kind>/:id      → remove
  *   GET    /residence-changes?kind=&recordId=                → history
+ *   POST   /imports/apartments | /imports/households          → importCsv (dryRun: chỉ kiểm tra)
  */
 export interface ResidenceRepository {
     list<K extends ResidenceKind>(kind: K, query: ResidenceListQuery): Promise<ResidencePage<ResidenceRecord<K>>>;
@@ -16,4 +18,6 @@ export interface ResidenceRepository {
     remove(kind: ResidenceKind, id: string): Promise<void>;
     /** Lịch sử thay đổi của một hồ sơ, mới nhất trước. Hộ khẩu gồm cả thay đổi của thành viên. */
     history(kind: ResidenceKind, id: string): Promise<ResidenceHistoryEntry[]>;
+    /** Kiểm tra (dryRun) hoặc lưu các dòng hợp lệ của tệp CSV. @throws AppError (tệp sai mẫu) */
+    importCsv(kind: ImportKind, csv: string, dryRun: boolean): Promise<ImportResult>;
 }

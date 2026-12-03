@@ -1,4 +1,4 @@
-import { Building07, Car01, DotsVertical, HomeLine, Passport, Pencil01, Plus, SearchLg, Trash01, Users01 } from "@untitledui/icons";
+import { Building07, Car01, DotsVertical, HomeLine, Passport, Pencil01, Plus, SearchLg, Trash01, Upload01, Users01 } from "@untitledui/icons";
 import { ConfirmDialog } from "@/components/ui/modals/confirm-dialog";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton/skeleton";
@@ -19,10 +19,13 @@ import {
     stayDefinition,
     vehicleDefinition,
 } from "../models/residence-fields";
+import type { ImportKind } from "../models/residence-import.model";
 import type { ResidenceKind } from "../models/residence.model";
 import { residenceRepository } from "../resident-management.container";
+import { useImportViewModel } from "../viewmodels/use-import-view-model";
 import { useResidenceViewModel } from "../viewmodels/use-residence-view-model";
 import { HouseholdMembers } from "./household-members";
+import { ImportModal } from "./import-modal";
 import { ResidenceContext } from "./residence-context";
 import { ResidenceEditorModal } from "./residence-editor-modal";
 
@@ -50,6 +53,9 @@ const icons = { apartments: Building07, households: HomeLine, residents: Users01
 
 const ResidenceView = <K extends ResidenceKind>({ kind, definition }: { kind: K; definition: ResidenceDefinition<K> }) => {
     const vm = useResidenceViewModel(kind, definition, residenceRepository);
+    // Nhập từ tệp chỉ có ở căn hộ (UC-22) và hộ khẩu kèm nhân khẩu (UC-23).
+    const importKind: ImportKind | undefined = kind === "apartments" ? "apartments" : kind === "households" ? "households" : undefined;
+    const importer = useImportViewModel(importKind ?? "apartments", residenceRepository);
     const Icon = icons[kind];
     const { title, singular } = definition;
     const { dialog, isDialogOpen } = vm;
@@ -60,9 +66,16 @@ const ResidenceView = <K extends ResidenceKind>({ kind, definition }: { kind: K;
             <PageHeader
                 title={title}
                 actions={
-                    <Button iconLeading={Plus} onPress={() => vm.openEdit()} isDisabled={vm.load.loading || !!vm.load.error}>
-                        Thêm {singular}
-                    </Button>
+                    <>
+                        {importKind && (
+                            <Button color="secondary" iconLeading={Upload01} onPress={importer.open}>
+                                Nhập từ tệp
+                            </Button>
+                        )}
+                        <Button iconLeading={Plus} onPress={() => vm.openEdit()} isDisabled={vm.load.loading || !!vm.load.error}>
+                            Thêm {singular}
+                        </Button>
+                    </>
                 }
             />
             {vm.load.error ? (
@@ -205,6 +218,7 @@ const ResidenceView = <K extends ResidenceKind>({ kind, definition }: { kind: K;
                     isLoading={vm.busy}
                 />
             )}
+            {importKind && <ImportModal kind={importKind} vm={importer} />}
         </PageContainer>
     );
 };

@@ -4,10 +4,12 @@ import {
     type FeeRow,
     type FeeTotals,
     type FeeType,
+    PAYMENT_SOURCES,
     type Payment,
     formatDate,
     formatMoney,
     formatPeriod,
+    formatReceiptNo,
     getRowStatus,
 } from "./billing.model";
 
@@ -68,6 +70,47 @@ export interface ReportApartment {
     label: string;
 }
 
+/** Bộ lọc đối soát theo ngày thu thực tế (`yyyy-mm-dd`, gồm hai đầu). */
+export interface PaymentReportFilter {
+    from: string;
+    to: string;
+    type?: FeeType;
+}
+
+/** Một giao dịch trong bảng đối soát. */
+export interface ReconciliationRow extends Payment {
+    fee: FeeBase;
+    apartmentCode: string;
+    householdCode: string;
+    /** Rỗng: giao dịch tự ghi từ thanh toán trực tuyến. */
+    collectedBy: string;
+}
+
+export interface AmountCount {
+    amount: number;
+    count: number;
+}
+
+export interface PaymentReport {
+    /** Chỉ tính giao dịch còn hiệu lực; `voided` là số giao dịch đã huỷ. */
+    totals: AmountCount & { voided: number };
+    byDay: (AmountCount & { date: string })[];
+    byType: (AmountCount & { type: FeeType })[];
+    byCollector: (AmountCount & { collectedBy: string })[];
+    /** Mới nhất trước, gồm cả giao dịch đã huỷ. */
+    items: ReconciliationRow[];
+}
+
+/** Khoảng mặc định của màn đối soát: từ đầu tháng tới hôm nay. */
+export const currentMonthRange = (today: string) => ({ from: today.slice(0, 8) + "01", to: today });
+
+export const validatePaymentRange = ({ from, to }: Pick<PaymentReportFilter, "from" | "to">) => {
+    if (!from || !to) return "Chọn ngày bắt đầu và kết thúc.";
+    if (from > to) return "Ngày kết thúc phải sau hoặc trùng ngày bắt đầu.";
+    if ((Date.parse(to) - Date.parse(from)) / 86_400_000 >= 366) return "Chỉ đối soát tối đa một năm mỗi lần.";
+    return undefined;
+};
+
 /* ------------------------------ Dữ liệu xuất CSV ------------------------------ */
 
 const money = (amount: number) => String(amount);
@@ -115,6 +158,42 @@ export const statementCsv = (rows: StatementRow[]) => [
         money(row.paid),
         row.fee.type === "contribution" ? "" : money(row.remaining),
         getRowStatus(row.fee, row).label,
+    ]),
+];
+
+const paidAtFormat = new Intl.DateTimeFormat("vi-VN", { dateStyle: "short", timeStyle: "short", timeZone: "Asia/Ho_Chi_Minh" });
+export const formatPaidAt = (at: string) => paidAtFormat.format(new Date(at));
+
+export const paymentsCsv = (rows: ReconciliationRow[]) => [
+    [
+        "Số biên lai",
+        "Thời điểm thu",
+        "Căn hộ",
+        "Hộ khẩu",
+        "Khoản thu",
+        "Loại",
+        "Kỳ thu",
+        "Người nộp",
+        "Số tiền (đ)",
+        "Hình thức",
+        "Người thu",
+        "Trạng thái",
+        "Lý do huỷ",
+    ],
+    ...rows.map((row) => [
+        formatReceiptNo(row.receiptNo),
+        formatPaidAt(row.at),
+        row.apartmentCode,
+        row.householdCode,
+        row.fee.name,
+        FEE_TYPES[row.fee.type],
+        formatPeriod(row.fee.period),
+        row.payer,
+        money(row.amount),
+        PAYMENT_SOURCES[row.source],
+        row.collectedBy || "Hệ thống",
+        row.voided ? "Đã huỷ" : "Hợp lệ",
+        row.voided?.reason ?? "",
     ]),
 ];
 

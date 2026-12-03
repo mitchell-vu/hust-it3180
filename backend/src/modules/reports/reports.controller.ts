@@ -11,6 +11,9 @@ import { ReportPolicy } from './reports.policy.js';
 import {
   debtReportSchema,
   feeReportSchema,
+  type PaymentReportFilter,
+  paymentReportFilterSchema,
+  paymentReportSchema,
   reportApartmentsSchema,
   type ReportFilter,
   reportFilterSchema,
@@ -43,6 +46,18 @@ export class ReportsController {
   @ApiOkResponse({ standardSchema: debtReportSchema })
   debts(@Query({ schema: reportFilterSchema }) filter: ReportFilter) {
     return this.reports.debts(filter);
+  }
+
+  @Get('payments')
+  @ApiOperation({
+    summary:
+      'Đối soát dòng tiền: giao dịch theo ngày thu thực tế (giờ Việt Nam), tổng theo ngày, loại và người thu',
+  })
+  @ApiOkResponse({ standardSchema: paymentReportSchema })
+  payments(
+    @Query({ schema: paymentReportFilterSchema }) filter: PaymentReportFilter,
+  ) {
+    return this.reports.payments(filter);
   }
 
   @Get('apartments')

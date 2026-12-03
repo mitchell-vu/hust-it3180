@@ -1,7 +1,7 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import { AccountSettingsView, CHANGE_PASSWORD_PATH, PROFILE_PATH } from "@/features/account";
 import { FORGOT_PASSWORD_PATH, ForgotPasswordView, GuestOnly, LOGIN_PATH, LoginView, RequireAuth, RequirePermission, useAuthSession } from "@/features/auth";
-import { COLLECTIONS_PATH, CollectionsView, FEES_PATH, FeesView, REPORTS_PATH, ReportsView } from "@/features/billing";
+import { COLLECTIONS_PATH, CollectionsView, FEES_PATH, FeesView, NOTICES_PATH, NoticesView, REPORTS_PATH, ReportsView } from "@/features/billing";
 import {
     APARTMENTS_PATH,
     ApartmentsView,
@@ -55,6 +55,7 @@ const App = () => (
                 <Route element={<RequirePermission permission="fees.manage" />}>
                     <Route path={FEES_PATH} element={<FeesView />} />
                     <Route path={COLLECTIONS_PATH} element={<CollectionsView />} />
+                    <Route path={NOTICES_PATH} element={<NoticesView />} />
                 </Route>
 
                 <Route element={<RequirePermission permission="reports.view" />}>

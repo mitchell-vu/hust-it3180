@@ -1,4 +1,4 @@
-import { AlertCircle, BarChartSquare02, Calendar, Clock, CoinsHand, Download01, HeartHand, ReceiptCheck } from "@untitledui/icons";
+import { AlertCircle, BarChartSquare02, Calendar, Clock, CoinsHand, Download01, Globe01, HeartHand, ReceiptCheck, XCircle } from "@untitledui/icons";
 import { MetricGrid } from "@/components/ui/metric-grid";
 import { AppModal } from "@/components/ui/modals/app-modal";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
@@ -11,9 +11,10 @@ import { BadgeWithDot } from "@/components/untitledui/base/badges/badges";
 import { Button } from "@/components/untitledui/base/buttons/button";
 import { ProgressBarBase } from "@/components/untitledui/base/progress-indicators/progress-indicators";
 import { Tooltip, TooltipTrigger } from "@/components/untitledui/base/tooltip/tooltip";
-import { formatPercent } from "../models/billing-report.model";
-import { FEE_TYPES, formatDate, formatMoney, formatPeriod, formatReceiptNo, getRowStatus } from "../models/billing.model";
+import { formatPaidAt, formatPercent } from "../models/billing-report.model";
+import { FEE_TYPES, PAYMENT_SOURCES, formatDate, formatMoney, formatPeriod, formatReceiptNo, getRowStatus } from "../models/billing.model";
 import { REPORT_TABS, type ReportTab, useReportsViewModel } from "../viewmodels/use-reports-view-model";
+import { BillingDateField } from "./billing-fields";
 import { BillingSelect } from "./billing-select";
 import { BillingTable } from "./billing-table";
 import { ReceiptModal } from "./receipt-modal";
@@ -21,6 +22,8 @@ import { ReceiptModal } from "./receipt-modal";
 const feeColumns = ["Khoản thu", "Loại", "Kỳ thu", "Hạn nộp", "Phải thu", "Đã thu", "Còn lại", "Tỉ lệ căn hoàn thành", "Quá hạn"];
 const debtColumns = ["Căn hộ", "Hộ khẩu", "Khoản thu", "Kỳ thu", "Hạn nộp", "Còn nợ", "Trạng thái"];
 const statementColumns = ["Kỳ thu", "Khoản thu", "Loại", "Hạn nộp", "Phải thu", "Đã thu", "Còn lại", "Trạng thái", "Lần nộp", ""];
+const dayColumns = ["Ngày thu", "Số giao dịch", "Số tiền"];
+const reconciliationColumns = ["Số biên lai", "Thời điểm thu", "Căn hộ", "Khoản thu", "Người nộp", "Số tiền", "Hình thức", "Người thu", "Trạng thái"];
 const paymentDate = new Intl.DateTimeFormat("vi-VN", { dateStyle: "short", timeStyle: "short", timeZone: "Asia/Ho_Chi_Minh" });
 
 /** Thanh tỉ lệ chỉ hiện phần trăm; số căn cụ thể nằm trong tooltip. */
@@ -72,6 +75,12 @@ export const ReportsView = () => {
                             <BillingSelect label="Đến kỳ" items={vm.toItems} value={vm.toPeriod} onChange={vm.setToPeriod} error={vm.rangeError} />
                             <BillingSelect label="Loại khoản thu" items={vm.typeItems} value={vm.type} onChange={vm.setType} />
                         </div>
+                    ) : vm.tab === "payments" ? (
+                        <div className="grid gap-3 md:grid-cols-3">
+                            <BillingDateField label="Từ ngày" value={vm.range.from} onChange={vm.setFrom} />
+                            <BillingDateField label="Đến ngày" value={vm.range.to} onChange={vm.setTo} error={vm.dateRangeError} />
+                            <BillingSelect label="Loại khoản thu" items={vm.typeItems} value={vm.type} onChange={vm.setType} />
+                        </div>
                     ) : (
                         <div className="grid gap-3 md:grid-cols-3">
                             <BillingSelect label="Kỳ thu" items={vm.periodItems} value={vm.period} onChange={vm.setPeriod} />
@@ -87,12 +96,19 @@ export const ReportsView = () => {
                                       { label: "Còn nợ", value: formatMoney(statementTotals.remaining), icon: Clock },
                                       { label: "Số kỳ thu", value: vm.statementPeriods, icon: Calendar },
                                   ]
-                                : [
-                                      { label: "Phí bắt buộc phải thu", value: formatMoney(totals.due), icon: ReceiptCheck },
-                                      { label: "Đã thu (gồm đóng góp)", value: formatMoney(totals.paid), icon: CoinsHand },
-                                      { label: "Còn phải thu", value: formatMoney(totals.remaining), icon: Clock },
-                                      { label: "Lượt căn quá hạn", value: totals.overdue, icon: AlertCircle },
-                                  ]
+                                : vm.tab === "payments"
+                                  ? [
+                                        { label: "Tổng đã thu", value: formatMoney(vm.paymentReport?.totals.amount ?? 0), icon: CoinsHand },
+                                        { label: "Số giao dịch", value: vm.paymentReport?.totals.count ?? 0, icon: ReceiptCheck },
+                                        { label: "Thu trực tuyến", value: formatMoney(vm.onlineAmount), icon: Globe01 },
+                                        { label: "Giao dịch đã huỷ", value: vm.paymentReport?.totals.voided ?? 0, icon: XCircle },
+                                    ]
+                                  : [
+                                        { label: "Phí bắt buộc phải thu", value: formatMoney(totals.due), icon: ReceiptCheck },
+                                        { label: "Đã thu (gồm đóng góp)", value: formatMoney(totals.paid), icon: CoinsHand },
+                                        { label: "Còn phải thu", value: formatMoney(totals.remaining), icon: Clock },
+                                        { label: "Lượt căn quá hạn", value: totals.overdue, icon: AlertCircle },
+                                    ]
                         }
                     />
                     <Tabs selectedKey={vm.tab} onSelectionChange={(key) => vm.setTab(key as ReportTab)}>
@@ -170,6 +186,77 @@ export const ReportsView = () => {
                                 })}
                             />
                         </PaginatedTableCardRoot>
+                    )}
+
+                    {vm.tab === "payments" && (
+                        <>
+                            <TableCard.Root>
+                                <TableCard.Header
+                                    title="Tổng thu theo ngày"
+                                    badge={vm.loading ? undefined : String(vm.paymentReport?.byDay.length ?? 0)}
+                                    description={
+                                        vm.paymentReport?.byCollector.length
+                                            ? "Theo người thu: " +
+                                              vm.paymentReport.byCollector
+                                                  .map((row) => `${row.collectedBy || "Trực tuyến"} ${formatMoney(row.amount)} (${row.count})`)
+                                                  .join(" · ")
+                                            : undefined
+                                    }
+                                />
+                                <BillingTable
+                                    title="Tổng thu theo ngày"
+                                    columns={dayColumns}
+                                    loading={vm.loading}
+                                    empty={
+                                        <TableEmptyState
+                                            icon={CoinsHand}
+                                            title="Không có giao dịch"
+                                            description="Chưa ghi nhận khoản nộp nào trong khoảng ngày này."
+                                        />
+                                    }
+                                    rows={(vm.paymentReport?.byDay ?? []).map((row) => ({
+                                        id: row.date,
+                                        cells: [formatDate(row.date), row.count, formatMoney(row.amount)],
+                                    }))}
+                                />
+                            </TableCard.Root>
+                            <PaginatedTableCardRoot aria-busy={vm.loading} pagination={vm.paymentPage.pagination}>
+                                <TableCard.Header
+                                    title="Giao dịch trong khoảng"
+                                    badge={vm.loading ? undefined : String(vm.paymentReport?.items.length ?? 0)}
+                                    description="Mới nhất trước. Giao dịch đã huỷ vẫn hiện để đối chiếu nhưng không tính vào tổng."
+                                />
+                                <BillingTable
+                                    title="Giao dịch trong khoảng"
+                                    columns={reconciliationColumns}
+                                    loading={vm.loading}
+                                    empty={<TableEmptyState icon={CoinsHand} title="Không có giao dịch" />}
+                                    rows={vm.paymentPage.items.map((row) => ({
+                                        id: row.id,
+                                        onAction: vm.canViewReceipt ? () => vm.openReceipt(row.fee.id, row) : undefined,
+                                        cells: [
+                                            formatReceiptNo(row.receiptNo),
+                                            formatPaidAt(row.at),
+                                            row.apartmentCode,
+                                            `${row.fee.name} · ${formatPeriod(row.fee.period)}`,
+                                            row.payer,
+                                            <span className={row.voided ? "text-tertiary line-through" : undefined}>{formatMoney(row.amount)}</span>,
+                                            PAYMENT_SOURCES[row.source],
+                                            row.collectedBy || "Hệ thống",
+                                            row.voided ? (
+                                                <BadgeWithDot type="modern" size="sm" color="error">
+                                                    Đã huỷ
+                                                </BadgeWithDot>
+                                            ) : (
+                                                <BadgeWithDot type="modern" size="sm" color="success">
+                                                    Hợp lệ
+                                                </BadgeWithDot>
+                                            ),
+                                        ],
+                                    }))}
+                                />
+                            </PaginatedTableCardRoot>
+                        </>
                     )}
 
                     {vm.tab === "apartment" && (

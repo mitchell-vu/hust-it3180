@@ -1,5 +1,15 @@
-import type { DebtRow, FeeReport, ReportApartment, ReportFilter, Statement, StatementFilter } from "../models/billing-report.model";
+import type {
+    DebtRow,
+    FeeReport,
+    PaymentReport,
+    PaymentReportFilter,
+    ReportApartment,
+    ReportFilter,
+    Statement,
+    StatementFilter,
+} from "../models/billing-report.model";
 import type { Fee, FeeDraft, FeeListQuery, FeePage, ParkingRates, Payment, PaymentDraft, Receipt, UtilityApartment } from "../models/billing.model";
+import type { FeeNotices, NoticeKind, OnlinePayment, OnlinePaymentStatus, PaymentSettings, SendResult } from "../models/notice.model";
 
 /**
  * Thu phí và thống kê (backend NestJS):
@@ -14,7 +24,10 @@ import type { Fee, FeeDraft, FeeListQuery, FeePage, ParkingRates, Payment, Payme
  *  - PUT    /fees/:id/charges                      → setUtilityAmounts (thu hộ)
  *  - GET    /apartments                            → utilityApartments (danh sách căn để nhập số tiền thu hộ)
  *  - GET    /settings/parking-rates, PUT ...       → getParkingRates / saveParkingRates
- *  - GET    /reports/fees | /reports/debts | /reports/apartments | /reports/apartments/:id
+ *  - GET    /settings/payment, PUT ...             → getPaymentSettings / savePaymentSettings (VietQR)
+ *  - GET    /fees/:id/notices, POST .../send       → notices / sendNotices
+ *  - GET    /online-payments, POST /online-payments/:id/assign | /ignore
+ *  - GET    /reports/fees | /reports/debts | /reports/apartments | /reports/apartments/:id | /reports/payments
  */
 export interface BillingRepository {
     list(query: FeeListQuery): Promise<FeePage>;
@@ -42,6 +55,22 @@ export interface BillingRepository {
     feeReport(filter: ReportFilter): Promise<FeeReport>;
     debtReport(filter: ReportFilter): Promise<DebtRow[]>;
     reportApartments(): Promise<ReportApartment[]>;
+    /** Đối soát: giao dịch theo ngày thu thực tế. */
+    paymentReport(filter: PaymentReportFilter): Promise<PaymentReport>;
     /** Bảng kê một căn theo loại và khoảng kỳ. */
     statement(apartmentId: string, filter: StatementFilter): Promise<Statement>;
+
+    /** Tài khoản nhận tiền cho mã VietQR; `undefined` = chưa cấu hình. */
+    getPaymentSettings(): Promise<PaymentSettings | undefined>;
+    /** @throws ValidationError */
+    savePaymentSettings(settings: PaymentSettings): Promise<PaymentSettings>;
+    /** Phiếu thông báo của đợt (mặc định chỉ căn còn phải nộp), hoặc của một căn. */
+    notices(feeId: string, options?: { apartmentId?: string; unpaidOnly?: boolean }): Promise<FeeNotices>;
+    /** Gửi email thông báo / nhắc nợ; bỏ trống `apartmentIds` = mọi căn phù hợp. */
+    sendNotices(feeId: string, kind: NoticeKind, apartmentIds?: string[]): Promise<SendResult>;
+
+    onlinePayments(status?: OnlinePaymentStatus): Promise<OnlinePayment[]>;
+    /** Gán giao dịch chưa khớp vào một căn của đợt thu. @throws ValidationError */
+    assignOnlinePayment(id: string, feeId: string, apartmentId: string): Promise<OnlinePayment>;
+    ignoreOnlinePayment(id: string, note: string): Promise<OnlinePayment>;
 }

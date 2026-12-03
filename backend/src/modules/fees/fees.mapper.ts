@@ -41,6 +41,7 @@ export const toPaymentResponse = (payment: PaymentRow): PaymentResponse => ({
   id: payment.id,
   receiptNo: payment.receiptNo,
   chargeId: payment.chargeId,
+  source: payment.source,
   apartmentId: payment.charge.apartmentId,
   amount: payment.amount,
   payerName: payment.payerName,
