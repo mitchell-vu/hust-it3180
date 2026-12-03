@@ -1,4 +1,5 @@
 import { CheckCircle, Edit05, Key01, RefreshCw01 } from "@untitledui/icons";
+import { PhoneInput } from "@/components/ui/form/phone-input";
 import { AppModal } from "@/components/ui/modals/app-modal";
 import { Button } from "@/components/untitledui/base/buttons/button";
 import { Input } from "@/components/untitledui/base/input/input";
@@ -66,9 +67,8 @@ export const EditUserModal = ({ isOpen, user, isSelf, onClose, onSaved }: EditUs
                     isInvalid={!!vm.fieldErrors.email}
                     hint={vm.fieldErrors.email}
                 />
-                <Input
+                <PhoneInput
                     label="Số điện thoại"
-                    type="tel"
                     value={vm.values.phone}
                     onChange={vm.setPhone}
                     isDisabled={busy}

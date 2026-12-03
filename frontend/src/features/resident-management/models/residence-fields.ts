@@ -1,4 +1,4 @@
-import { formatPhone } from "@/utils/format";
+import { formatNumber, formatPhone } from "@/utils/format";
 import {
     APARTMENT_STATUSES,
     GENDERS,
@@ -81,8 +81,8 @@ export const apartmentDefinition: ResidenceDefinition<"apartments"> = {
     columns: ["code", "floor", "area", "owner", "status"],
     fields: [
         { key: "code", label: "Mã căn hộ", required: true },
-        { key: "floor", label: "Tầng", required: true, inputMode: "numeric" },
-        { key: "area", label: "Diện tích (m²)", required: true, inputMode: "decimal" },
+        { key: "floor", label: "Tầng", required: true, inputMode: "numeric", display: (record) => formatNumber(record.floor) },
+        { key: "area", label: "Diện tích (m²)", required: true, inputMode: "decimal", display: (record) => formatNumber(record.area) },
         {
             key: "status",
             label: "Tình trạng",
@@ -106,7 +106,7 @@ export const householdDefinition: ResidenceDefinition<"households"> = {
             id: "memberCount",
             label: "Số thành viên",
             // Backend chỉ đếm người đang cư trú; người đã chuyển đi / đã mất vẫn nằm trong lịch sử của hộ.
-            display: (record) => String(record.memberCount),
+            display: (record) => formatNumber(record.memberCount),
         },
     ],
     fields: [

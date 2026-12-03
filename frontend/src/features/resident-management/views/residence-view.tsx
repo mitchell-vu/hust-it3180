@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Building07, Car01, DotsVertical, HomeLine, Passport, Pencil01, Plus, SearchLg, Trash01, Upload01, Users01 } from "@untitledui/icons";
+import { Building07, Car01, DotsVertical, HomeLine, Passport, Pencil01, Plus, SearchLg, Trash01, Upload01, UserCircle } from "@untitledui/icons";
 import { ConfirmDialog } from "@/components/ui/modals/confirm-dialog";
 import { orEmpty } from "@/components/ui/or-empty";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
@@ -12,6 +12,7 @@ import { Button } from "@/components/untitledui/base/buttons/button";
 import { ButtonUtility } from "@/components/untitledui/base/buttons/button-utility";
 import { Dropdown } from "@/components/untitledui/base/dropdown/dropdown";
 import { Input } from "@/components/untitledui/base/input/input";
+import { formatNumber } from "@/utils/format";
 import {
     type ResidenceDefinition,
     apartmentDefinition,
@@ -62,7 +63,7 @@ const residenceCellBadge = <K extends ResidenceKind>(kind: K, key: string, recor
     return undefined;
 };
 
-const icons = { apartments: Building07, households: HomeLine, residents: Users01, stays: Passport, vehicles: Car01 };
+const icons = { apartments: Building07, households: HomeLine, residents: UserCircle, stays: Passport, vehicles: Car01 };
 
 const ResidenceView = <K extends ResidenceKind>({ kind, definition }: { kind: K; definition: ResidenceDefinition<K> }) => {
     const vm = useResidenceViewModel(kind, definition, residenceRepository);
@@ -107,7 +108,7 @@ const ResidenceView = <K extends ResidenceKind>({ kind, definition }: { kind: K;
                     <TableCard.Header
                         title={`Danh sách ${singular}`}
                         className="md:items-center"
-                        badge={vm.load.loading ? undefined : String(vm.total)}
+                        badge={vm.load.loading ? undefined : formatNumber(vm.total)}
                         contentTrailing={
                             <Input
                                 aria-label={`Tìm ${singular}`}
@@ -209,7 +210,7 @@ const ResidenceView = <K extends ResidenceKind>({ kind, definition }: { kind: K;
                 <ResidenceEditorModal
                     isOpen={vm.isMemberOpen}
                     onClose={vm.cancelMember}
-                    icon={Users01}
+                    icon={UserCircle}
                     definition={residentDefinition}
                     draft={vm.memberDraft}
                     labels={vm.memberLabels}

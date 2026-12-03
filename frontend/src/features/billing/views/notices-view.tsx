@@ -18,6 +18,7 @@ import { Button } from "@/components/untitledui/base/buttons/button";
 import { Input } from "@/components/untitledui/base/input/input";
 import { ComboBox } from "@/components/untitledui/base/select/combobox";
 import { Select } from "@/components/untitledui/base/select/select";
+import { formatNumber } from "@/utils/format";
 import { formatMoney, formatPeriod, formatReceiptNo } from "../models/billing.model";
 import { NOTICE_FILTERS, useNoticesViewModel } from "../viewmodels/use-notices-view-model";
 import { useOnlinePaymentsViewModel } from "../viewmodels/use-online-payments-view-model";
@@ -86,12 +87,12 @@ const NoticesTab = ({ onOpenSettings }: { onOpenSettings: () => void }) => {
             <PaginatedTableCardRoot aria-busy={vm.loading} pagination={vm.pagination}>
                 <TableCard.Header
                     title="Phiếu thông báo"
-                    badge={vm.loading ? undefined : String(vm.items.length)}
+                    badge={vm.loading ? undefined : formatNumber(vm.items.length)}
                     description="Email gửi tới chủ hộ; căn chưa có email vẫn được ghi lại để in phiếu giấy."
                     contentTrailing={
                         <div className="flex flex-wrap gap-2">
                             <Button size="sm" color="secondary" iconLeading={Printer} isDisabled={!vm.items.length} onPress={() => vm.print(vm.items)}>
-                                In {vm.items.length} phiếu
+                                In {formatNumber(vm.items.length)} phiếu
                             </Button>
                             <Button
                                 size="sm"
@@ -234,7 +235,7 @@ const OnlinePaymentsTab = () => {
             <PaginatedTableCardRoot aria-busy={vm.loading} pagination={vm.pagination}>
                 <TableCard.Header
                     title="Giao dịch từ cổng thanh toán"
-                    badge={vm.loading ? undefined : String(vm.items.length)}
+                    badge={vm.loading ? undefined : formatNumber(vm.items.length)}
                     description="Giao dịch có mã đối chiếu đúng và không vượt số còn phải thu được tự ghi nhận. Các giao dịch còn lại chờ kế toán xử lý."
                 />
                 <BillingTable

@@ -15,7 +15,7 @@ import { Input } from "@/components/untitledui/base/input/input";
 import { Select } from "@/components/untitledui/base/select/select";
 import { ROLE_LABELS, USER_ROLES } from "@/features/auth";
 import { formatPhone } from "@/utils/format";
-import { formatDate, getInitials } from "@/utils/format";
+import { formatDate, formatNumber, getInitials } from "@/utils/format";
 import { ACCOUNT_STATUSES, type AccountStatus, STATUS_LABELS, type UserAccount } from "../models/user.model";
 import { type UserManagementViewModel, useUserManagementViewModel } from "../viewmodels/use-user-management-view-model";
 import { CreateUserModal } from "./components/create-user-modal";
@@ -43,7 +43,7 @@ export const UserManagementView = () => {
             <PaginatedTableCardRoot aria-busy={vm.isLoading} pagination={vm.pagination}>
                 <TableCard.Header
                     title="Thành viên Ban quản trị"
-                    badge={vm.isLoading ? undefined : `${vm.total} tài khoản`}
+                    badge={vm.isLoading ? undefined : `${formatNumber(vm.total)} tài khoản`}
                     contentTrailing={<Filters vm={vm} />}
                     className="md:flex-col xl:flex-row xl:items-center"
                 />

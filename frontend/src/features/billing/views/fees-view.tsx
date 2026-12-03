@@ -2,6 +2,7 @@ import { type ReactNode, useRef } from "react";
 import { Car01, DotsVertical, Edit05, Pencil01, Plus, ReceiptCheck, RefreshCw01, SearchLg, Trash01, Upload01 } from "@untitledui/icons";
 import { EmptyValue } from "@/components/ui/empty-value";
 import { DateField } from "@/components/ui/form/date-field";
+import { NumberInput } from "@/components/ui/form/number-input";
 import { AppModal } from "@/components/ui/modals/app-modal";
 import { ConfirmDialog } from "@/components/ui/modals/confirm-dialog";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
@@ -15,6 +16,7 @@ import { Dropdown } from "@/components/untitledui/base/dropdown/dropdown";
 import { Input } from "@/components/untitledui/base/input/input";
 import { TextArea } from "@/components/untitledui/base/textarea/textarea";
 import { VEHICLE_ICONS, VEHICLE_TYPES } from "@/features/resident-management";
+import { formatNumber } from "@/utils/format";
 import { FEE_TYPES, type FeeSummary, type FeeType, formatDate, formatMoney, formatPeriod, isUtility } from "../models/billing.model";
 import { useFeesViewModel } from "../viewmodels/use-fees-view-model";
 import { useParkingRatesViewModel } from "../viewmodels/use-parking-rates-view-model";
@@ -113,7 +115,7 @@ export const FeesView = () => {
                     <TableCard.Header
                         title="Danh sách khoản thu"
                         className="md:items-center"
-                        badge={vm.loading ? undefined : String(vm.total)}
+                        badge={vm.loading ? undefined : formatNumber(vm.total)}
                         contentTrailing={
                             <Input
                                 aria-label="Tìm khoản thu"
@@ -233,9 +235,8 @@ export const FeesView = () => {
                             /xe máy, {formatMoney(modal.fee?.parkingRates?.car ?? parking.rates.car)}/ô tô. Chỉ căn có xe mới có khoản phải thu.
                         </p>
                     ) : isUtility(draft.type) ? null : (
-                        <Input
+                        <NumberInput
                             label={draft.type === "contribution" ? "Mức gợi ý (đ/hộ)" : "Đơn giá (đ/m²)"}
-                            inputMode="numeric"
                             isRequired
                             isDisabled={locked}
                             isInvalid={!!errors.rate}
@@ -297,9 +298,8 @@ export const FeesView = () => {
                     </>
                 }
             >
-                <Input
+                <NumberInput
                     label="Xe máy (đ/xe/tháng)"
-                    inputMode="numeric"
                     isRequired
                     isDisabled={parking.busy || parking.loading}
                     isInvalid={!!parking.errors.motorbike || !!parking.loadError}
@@ -307,9 +307,8 @@ export const FeesView = () => {
                     value={parking.draft.motorbike}
                     onChange={(motorbike) => parking.change({ motorbike })}
                 />
-                <Input
+                <NumberInput
                     label="Ô tô (đ/xe/tháng)"
-                    inputMode="numeric"
                     isRequired
                     isDisabled={parking.busy || parking.loading}
                     isInvalid={!!parking.errors.car}
@@ -399,10 +398,9 @@ const UtilityAmountsModal = ({ vm, fee }: { vm: ReturnType<typeof useFeesViewMod
             ) : vm.amountsReady && vm.apartments ? (
                 <div className="flex flex-col gap-3">
                     {vm.apartments.map((apartment) => (
-                        <Input
+                        <NumberInput
                             key={apartment.id}
                             label={`Căn ${apartment.code}${apartment.owner ? " - " + apartment.owner : ""}`}
-                            inputMode="numeric"
                             placeholder="Không phát sinh"
                             isDisabled={vm.busy || vm.paidApartments.has(apartment.id)}
                             isInvalid={!!vm.errors[apartment.id]}

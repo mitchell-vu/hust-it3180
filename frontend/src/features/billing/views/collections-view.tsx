@@ -1,5 +1,6 @@
 import { Clock, CoinsHand, ReceiptCheck, SearchLg, Users01 } from "@untitledui/icons";
 import { EmptyValue } from "@/components/ui/empty-value";
+import { NumberInput } from "@/components/ui/form/number-input";
 import { InlineMeta } from "@/components/ui/inline-meta";
 import { MetricGrid } from "@/components/ui/metric-grid";
 import { AppModal } from "@/components/ui/modals/app-modal";
@@ -15,6 +16,7 @@ import { Button } from "@/components/untitledui/base/buttons/button";
 import { Input } from "@/components/untitledui/base/input/input";
 import { ComboBox } from "@/components/untitledui/base/select/combobox";
 import { Select } from "@/components/untitledui/base/select/select";
+import { formatNumber } from "@/utils/format";
 import { type Fee, formatDate, formatMoney, getRowStatus, isUtility } from "../models/billing.model";
 import { useFeeLedgerViewModel } from "../viewmodels/use-fee-ledger-view-model";
 import { BillingSelect } from "./billing-select";
@@ -104,7 +106,7 @@ export const CollectionsView = () => {
                     )}
                     {(fee || vm.loading) && <FeeTotals fee={fee} loading={vm.loading} />}
                     <PaginatedTableCardRoot aria-busy={vm.loading} pagination={vm.pagination}>
-                        <TableCard.Header title="Danh sách căn hộ theo đợt thu" badge={vm.loading ? undefined : String(vm.rows.length)} />
+                        <TableCard.Header title="Danh sách căn hộ theo đợt thu" badge={vm.loading ? undefined : formatNumber(vm.rows.length)} />
                         <BillingTable
                             title="Danh sách căn hộ theo đợt thu"
                             columns={fee?.type === "parking" ? parkingColumns : columns}
@@ -202,9 +204,8 @@ export const CollectionsView = () => {
                         <>
                             {canCollect && (
                                 <>
-                                    <Input
+                                    <NumberInput
                                         label="Số tiền (đ)"
-                                        inputMode="numeric"
                                         isRequired
                                         isDisabled={vm.busy}
                                         isInvalid={!!vm.errors.amount}

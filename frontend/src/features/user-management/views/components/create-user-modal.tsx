@@ -1,4 +1,5 @@
 import { RefreshCw01, UserPlus01 } from "@untitledui/icons";
+import { PhoneInput } from "@/components/ui/form/phone-input";
 import { AppModal } from "@/components/ui/modals/app-modal";
 import { Button } from "@/components/untitledui/base/buttons/button";
 import { Input } from "@/components/untitledui/base/input/input";
@@ -58,9 +59,8 @@ export const CreateUserModal = ({ isOpen, onClose, onCreated }: CreateUserModalP
                     isInvalid={!!vm.fieldErrors.email}
                     hint={vm.fieldErrors.email}
                 />
-                <Input
+                <PhoneInput
                     label="Số điện thoại"
-                    type="tel"
                     placeholder="VD: 0901234567"
                     value={vm.values.phone}
                     onChange={vm.setPhone}

@@ -15,6 +15,7 @@ import { TabList, Tabs } from "@/components/untitledui/application/tabs/tabs";
 import { Button } from "@/components/untitledui/base/buttons/button";
 import { ProgressBarBase } from "@/components/untitledui/base/progress-indicators/progress-indicators";
 import { Tooltip, TooltipTrigger } from "@/components/untitledui/base/tooltip/tooltip";
+import { formatNumber } from "@/utils/format";
 import { formatPaidAt, formatPercent } from "../models/billing-report.model";
 import { FEE_TYPES, PAYMENT_SOURCES, formatDate, formatMoney, formatPeriod, formatReceiptNo, getRowStatus } from "../models/billing.model";
 import { REPORT_TABS, type ReportTab, useReportsViewModel } from "../viewmodels/use-reports-view-model";
@@ -124,7 +125,7 @@ export const ReportsView = () => {
                         <PaginatedTableCardRoot aria-busy={vm.loading} pagination={vm.summaryPage.pagination}>
                             <TableCard.Header
                                 title="Tình hình thu theo khoản thu"
-                                badge={vm.loading ? undefined : String(vm.summaries.length)}
+                                badge={vm.loading ? undefined : formatNumber(vm.summaries.length)}
                                 description={totals.contributed ? `Đóng góp tự nguyện đã nhận: ${formatMoney(totals.contributed)}` : undefined}
                             />
                             <BillingTable
@@ -154,7 +155,7 @@ export const ReportsView = () => {
                         <PaginatedTableCardRoot aria-busy={vm.loading} pagination={vm.debtPage.pagination}>
                             <TableCard.Header
                                 title="Căn hộ còn nợ phí bắt buộc"
-                                badge={vm.loading ? undefined : String(vm.debts.length)}
+                                badge={vm.loading ? undefined : formatNumber(vm.debts.length)}
                                 description="Quá hạn xếp trước, sau đó theo hạn nộp."
                             />
                             <BillingTable
@@ -190,12 +191,12 @@ export const ReportsView = () => {
                             <TableCard.Root>
                                 <TableCard.Header
                                     title="Tổng thu theo ngày"
-                                    badge={vm.loading ? undefined : String(vm.paymentReport?.byDay.length ?? 0)}
+                                    badge={vm.loading ? undefined : formatNumber(vm.paymentReport?.byDay.length ?? 0)}
                                     description={
                                         vm.paymentReport?.byCollector.length
                                             ? "Theo người thu: " +
                                               vm.paymentReport.byCollector
-                                                  .map((row) => `${row.collectedBy || "Trực tuyến"} ${formatMoney(row.amount)} (${row.count})`)
+                                                  .map((row) => `${row.collectedBy || "Trực tuyến"} ${formatMoney(row.amount)} (${formatNumber(row.count)})`)
                                                   .join(" - ")
                                             : undefined
                                     }
@@ -213,14 +214,14 @@ export const ReportsView = () => {
                                     }
                                     rows={(vm.paymentReport?.byDay ?? []).map((row) => ({
                                         id: row.date,
-                                        cells: [formatDate(row.date), row.count, formatMoney(row.amount)],
+                                        cells: [formatDate(row.date), formatNumber(row.count), formatMoney(row.amount)],
                                     }))}
                                 />
                             </TableCard.Root>
                             <PaginatedTableCardRoot aria-busy={vm.loading} pagination={vm.paymentPage.pagination}>
                                 <TableCard.Header
                                     title="Giao dịch trong khoảng"
-                                    badge={vm.loading ? undefined : String(vm.paymentReport?.items.length ?? 0)}
+                                    badge={vm.loading ? undefined : formatNumber(vm.paymentReport?.items.length ?? 0)}
                                     description="Mới nhất trước. Giao dịch đã huỷ vẫn hiện để đối chiếu nhưng không tính vào tổng."
                                 />
                                 <BillingTable
@@ -254,7 +255,7 @@ export const ReportsView = () => {
                             <PaginatedTableCardRoot aria-busy={vm.loading} pagination={vm.statementPage.pagination}>
                                 <TableCard.Header
                                     title={vm.apartment ? `Bảng kê căn ${vm.apartment.label}` : "Bảng kê theo căn hộ"}
-                                    badge={vm.loading ? undefined : String(vm.statement.length)}
+                                    badge={vm.loading ? undefined : formatNumber(vm.statement.length)}
                                     description={`Phải thu ${formatMoney(statementTotals.due)} - Đã thu ${formatMoney(statementTotals.paid)} - Còn lại ${formatMoney(statementTotals.remaining)}`}
                                 />
                                 <BillingTable

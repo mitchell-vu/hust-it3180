@@ -1,4 +1,6 @@
 import { DateField } from "@/components/ui/form/date-field";
+import { NumberInput } from "@/components/ui/form/number-input";
+import { PhoneInput } from "@/components/ui/form/phone-input";
 import { Input } from "@/components/untitledui/base/input/input";
 import { Select } from "@/components/untitledui/base/select/select";
 import { TextArea } from "@/components/untitledui/base/textarea/textarea";
@@ -111,12 +113,36 @@ export const ResidenceForm = <K extends ResidenceKind>({ definition, draft, labe
                 );
             }
 
+            if (field.inputType === "tel")
+                return (
+                    <PhoneInput
+                        key={field.key}
+                        {...props}
+                        placeholder={field.placeholder}
+                        value={value}
+                        onChange={(next) => onChange(field.key, next)}
+                        hint={hint ?? field.hint}
+                    />
+                );
+
+            if (field.inputMode)
+                return (
+                    <NumberInput
+                        key={field.key}
+                        {...props}
+                        decimal={field.inputMode === "decimal"}
+                        placeholder={field.placeholder}
+                        value={value}
+                        onChange={(next) => onChange(field.key, next)}
+                        hint={hint ?? field.hint}
+                    />
+                );
+
             return (
                 <Input
                     key={field.key}
                     {...props}
                     placeholder={field.placeholder}
-                    inputMode={field.inputMode}
                     type={field.inputType}
                     value={value}
                     onChange={(next) => onChange(field.key, next)}

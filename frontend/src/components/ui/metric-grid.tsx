@@ -2,6 +2,7 @@ import type { ComponentProps, ReactNode } from "react";
 import { Skeleton } from "@/components/ui/skeleton/skeleton";
 import { TableCard } from "@/components/untitledui/application/table/table";
 import { FeaturedIcon } from "@/components/untitledui/foundations/featured-icon/featured-icon";
+import { formatNumber } from "@/utils/format";
 
 interface Metric {
     label: string;
@@ -37,7 +38,9 @@ export const MetricGrid = ({ metrics, loading }: { metrics: Metric[]; loading?: 
                         ) : (
                             (value !== undefined || hint) && (
                                 <dd className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                                    <span className="text-display-sm font-semibold break-words text-primary tabular-nums">{value}</span>
+                                    <span className="text-display-sm font-semibold break-words text-primary tabular-nums">
+                                        {typeof value === "number" ? formatNumber(value) : value}
+                                    </span>
                                     {hint}
                                 </dd>
                             )

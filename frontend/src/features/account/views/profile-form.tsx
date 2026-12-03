@@ -1,5 +1,6 @@
 import { AlertCircle } from "@untitledui/icons";
 import { FormSection } from "@/components/ui/form/form-section";
+import { PhoneInput } from "@/components/ui/form/phone-input";
 import { InlineMeta } from "@/components/ui/inline-meta";
 import { Skeleton } from "@/components/ui/skeleton/skeleton";
 import { StatusView } from "@/components/ui/status-view";
@@ -69,11 +70,9 @@ export const ProfileForm = () => {
             </FormSection>
 
             <FormSection title="Số điện thoại" description="Không bắt buộc.">
-                <Input
+                <PhoneInput
                     aria-label="Số điện thoại"
-                    type="tel"
                     name="phone"
-                    autoComplete="tel"
                     placeholder="VD: 0901234567"
                     value={vm.phone}
                     onChange={vm.setPhone}

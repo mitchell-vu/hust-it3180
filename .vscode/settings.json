@@ -4,6 +4,7 @@
     "Dismissable",
     "Pressable",
     "untitledui",
+    "viewmodels",
     "Vite"
   ],
   "editor.defaultFormatter": "esbenp.prettier-vscode",
