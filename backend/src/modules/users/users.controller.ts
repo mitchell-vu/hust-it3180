@@ -29,6 +29,10 @@ import {
   createUserSchema,
   type ListUsersQuery,
   listUsersQuerySchema,
+  type ResetUserPassword,
+  resetUserPasswordSchema,
+  type UpdateUser,
+  updateUserSchema,
   type UpdateUserRole,
   updateUserRoleSchema,
   type UpdateUserStatus,
@@ -66,6 +70,35 @@ export class UsersController {
   @ApiCreatedResponse({ standardSchema: userResponseSchema })
   create(@Body({ schema: createUserSchema }) body: CreateUser) {
     return this.users.create(body);
+  }
+
+  @Patch(':id')
+  @ApiOperation({
+    summary:
+      'Sửa thông tin tài khoản (họ tên, email, SĐT, vai trò). Không tự đổi vai trò của mình, không bỏ admin đang hoạt động cuối cùng',
+  })
+  @ApiOkResponse({ standardSchema: userResponseSchema })
+  update(
+    @CurrentUser() actor: AuthUser,
+    @Param('id', { schema: uuidParamSchema }) id: string,
+    @Body({ schema: updateUserSchema }) body: UpdateUser,
+  ) {
+    return this.users.update(actor, id, body);
+  }
+
+  @Post(':id/reset-password')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({
+    summary:
+      'Đặt lại mật khẩu tạm cho thành viên khác; thu hồi toàn bộ phiên đăng nhập của tài khoản đó',
+  })
+  @ApiNoContentResponse()
+  async resetPassword(
+    @CurrentUser() actor: AuthUser,
+    @Param('id', { schema: uuidParamSchema }) id: string,
+    @Body({ schema: resetUserPasswordSchema }) body: ResetUserPassword,
+  ) {
+    await this.users.resetPassword(actor, id, body.password);
   }
 
   @Patch(':id/role')

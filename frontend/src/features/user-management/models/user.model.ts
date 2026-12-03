@@ -31,6 +31,10 @@ export interface CreateUserInput {
 }
 export type CreateUserField = keyof CreateUserInput;
 
+/** Admin sửa thông tin một tài khoản. */
+export type UpdateUserInput = Omit<CreateUserInput, "password">;
+export type UpdateUserField = keyof UpdateUserInput;
+
 export interface UserFilter {
     search: string;
     role: UserRole | "all";

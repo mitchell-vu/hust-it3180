@@ -1,11 +1,11 @@
 import { Plus } from "@untitledui/icons";
 import { AvatarLabelGroup } from "@/components/untitledui/base/avatar/avatar-label-group";
-import { Badge, BadgeWithDot } from "@/components/untitledui/base/badges/badges";
+import { Badge } from "@/components/untitledui/base/badges/badges";
 import { Button } from "@/components/untitledui/base/buttons/button";
 import { getInitials } from "@/utils/format";
-import { RESIDENT_STATUSES } from "../models/residence.model";
 import { residenceRepository } from "../resident-management.container";
 import { useHouseholdMembers } from "../viewmodels/use-residence-lookups";
+import { ResidentStatusBadge } from "./residence-badges";
 
 interface HouseholdMembersProps {
     householdId: string;
@@ -29,7 +29,7 @@ export const HouseholdMembers = ({ householdId, busy, onAdd }: HouseholdMembersP
             ) : error ? (
                 <p className="text-sm text-error-primary">{error}</p>
             ) : members.length > 0 ? (
-                <ul className="max-h-48 divide-y divide-secondary overflow-y-auto rounded-lg border border-secondary px-3">
+                <ul className="divide-y divide-secondary rounded-lg border border-secondary px-3">
                     {members.map((member) => (
                         <li key={member.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
                             <AvatarLabelGroup
@@ -38,9 +38,7 @@ export const HouseholdMembers = ({ householdId, busy, onAdd }: HouseholdMembersP
                                 title={member.name}
                                 subtitle={member.isHead ? "Chủ hộ" : member.relationship || undefined}
                             />
-                            <BadgeWithDot type="modern" size="sm" color={member.status === "active" ? "success" : "gray"}>
-                                {RESIDENT_STATUSES[member.status]}
-                            </BadgeWithDot>
+                            <ResidentStatusBadge status={member.status} />
                         </li>
                     ))}
                 </ul>

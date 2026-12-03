@@ -20,6 +20,8 @@ export interface HistoryFieldChange {
 
 export interface HistoryDescription {
     action: HistoryAction;
+    /** Loại hồ sơ bị thay đổi: lịch sử hộ khẩu có cả thay đổi của nhân khẩu trong hộ. */
+    kind: ResidenceKind;
     /** Loại hồ sơ, ví dụ "hộ khẩu". */
     subject: string;
     /** Tên hồ sơ, ví dụ "HK-901". */
@@ -28,13 +30,14 @@ export interface HistoryDescription {
 }
 
 const describe = <K extends ResidenceKind>(
+    kind: K,
     definition: ResidenceDefinition<K>,
     before?: ResidenceRecord<K>,
     after?: ResidenceRecord<K>,
 ): HistoryDescription | undefined => {
     const subject = definition.singular;
-    if (!after && before) return { action: "delete", subject, name: definition.name(before), changes: [] };
-    if (!before && after) return { action: "create", subject, name: definition.name(after), changes: [] };
+    if (!after && before) return { action: "delete", kind, subject, name: definition.name(before), changes: [] };
+    if (!before && after) return { action: "create", kind, subject, name: definition.name(after), changes: [] };
     if (!before || !after) return undefined;
 
     const changes = definition.fields.flatMap((field) =>
@@ -42,7 +45,7 @@ const describe = <K extends ResidenceKind>(
             ? []
             : [{ label: field.label, from: displayField(field, before), to: displayField(field, after) }],
     );
-    return { action: "update", subject, name: definition.name(after), changes };
+    return { action: "update", kind, subject, name: definition.name(after), changes };
 };
 
 /**
@@ -55,14 +58,14 @@ export const describeHistory = (entries: ResidenceHistoryEntry[]) =>
         const { change } = entry;
         switch (change.kind) {
             case "apartments":
-                return { ...entry, description: describe(apartmentDefinition, change.before, change.after) };
+                return { ...entry, description: describe(change.kind, apartmentDefinition, change.before, change.after) };
             case "households":
-                return { ...entry, description: describe(householdDefinition, change.before, change.after) };
+                return { ...entry, description: describe(change.kind, householdDefinition, change.before, change.after) };
             case "stays":
-                return { ...entry, description: describe(stayDefinition, change.before, change.after) };
+                return { ...entry, description: describe(change.kind, stayDefinition, change.before, change.after) };
             case "vehicles":
-                return { ...entry, description: describe(vehicleDefinition, change.before, change.after) };
+                return { ...entry, description: describe(change.kind, vehicleDefinition, change.before, change.after) };
             case "residents":
-                return { ...entry, description: describe(residentDefinition, change.before, change.after) };
+                return { ...entry, description: describe(change.kind, residentDefinition, change.before, change.after) };
         }
     });

@@ -7,6 +7,7 @@ import {
     type CreateUserInput,
     EmailAlreadyExistsError,
     LastAdminError,
+    type UpdateUserInput,
     type UserAccount,
     type UserListQuery,
     UserNotFoundError,
@@ -49,6 +50,21 @@ export class ApiUserRepository implements UserRepository {
             .post<UserDto>("/users", { name: name.trim(), email: email.trim(), phone: phone.trim(), role, password })
             .catch(translateApiError({ EMAIL_ALREADY_EXISTS: () => new EmailAlreadyExistsError() }));
         return toUserAccount(user);
+    }
+
+    async update(id: string, { name, email, phone, role }: UpdateUserInput): Promise<UserAccount> {
+        const user = await httpClient.patch<UserDto>(`/users/${id}`, { name: name.trim(), email: email.trim(), phone: phone.trim(), role }).catch(
+            translateApiError({
+                EMAIL_ALREADY_EXISTS: () => new EmailAlreadyExistsError(),
+                USER_NOT_FOUND: () => new UserNotFoundError(),
+                LAST_ADMIN: () => new LastAdminError(),
+            }),
+        );
+        return toUserAccount(user);
+    }
+
+    async resetPassword(id: string, password: string): Promise<void> {
+        await httpClient.post(`/users/${id}/reset-password`, { password }).catch(translateUserError);
     }
 
     async updateRole(id: string, role: UserRole): Promise<UserAccount> {

@@ -8,6 +8,16 @@ export function toResidenceChangeResponse({
   at,
   before,
   after,
-}: ResidenceChange) {
-  return { id, kind, recordId, actorId, at: at.toISOString(), before, after };
+  actorName,
+}: ResidenceChange & { actorName: string | null }) {
+  return {
+    id,
+    kind,
+    recordId,
+    actorId,
+    actorName,
+    at: at.toISOString(),
+    before,
+    after,
+  };
 }

@@ -1,23 +1,25 @@
-import { AlertCircle, Clock, CoinsHand, ReceiptCheck, SearchLg, Users01 } from "@untitledui/icons";
+import { Clock, CoinsHand, ReceiptCheck, SearchLg, Users01 } from "@untitledui/icons";
 import { EmptyValue } from "@/components/ui/empty-value";
 import { InlineMeta } from "@/components/ui/inline-meta";
 import { MetricGrid } from "@/components/ui/metric-grid";
 import { AppModal } from "@/components/ui/modals/app-modal";
 import { orEmpty } from "@/components/ui/or-empty";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
+import { type Segment, SegmentBar } from "@/components/ui/segment-bar";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { StatusView } from "@/components/ui/status-view";
 import { PaginatedTableCardRoot } from "@/components/ui/table/paginated-table-card-root";
 import { TableEmptyState } from "@/components/ui/table/table-empty-state";
 import { TableCard } from "@/components/untitledui/application/table/table";
-import { BadgeWithDot } from "@/components/untitledui/base/badges/badges";
 import { Button } from "@/components/untitledui/base/buttons/button";
 import { Input } from "@/components/untitledui/base/input/input";
 import { ComboBox } from "@/components/untitledui/base/select/combobox";
 import { Select } from "@/components/untitledui/base/select/select";
-import { type Fee, formatDate, formatMoney, formatReceiptNo, getRowStatus, isUtility } from "../models/billing.model";
+import { type Fee, formatDate, formatMoney, getRowStatus, isUtility } from "../models/billing.model";
 import { useFeeLedgerViewModel } from "../viewmodels/use-fee-ledger-view-model";
 import { BillingSelect } from "./billing-select";
 import { BillingTable } from "./billing-table";
+import { PaymentList } from "./payment-list";
 import { ReceiptModal } from "./receipt-modal";
 
 const statuses = [
@@ -30,10 +32,18 @@ const columns = ["Căn hộ", "Hộ khẩu", "Phải thu", "Đã thu", "Còn l�
 const parkingColumns = ["Căn hộ", "Hộ khẩu", "Xe máy", "Ô tô", "Phải thu", "Đã thu", "Còn lại", "Trạng thái", ""];
 const paymentDate = new Intl.DateTimeFormat("vi-VN", { dateStyle: "short", timeStyle: "short", timeZone: "Asia/Ho_Chi_Minh" });
 
-const FeeTotals = ({ fee }: { fee: Fee }) => {
-    const total = fee; // backend đã tính sẵn phải thu / đã thu / còn lại / số căn
+/** Số căn đã nộp đủ, nộp một phần và chưa nộp đồng nào của một đợt thu. */
+const paymentSegments = (fee: Fee): Segment[] => [
+    { id: "completed", label: "Nộp đủ", value: fee.rows.filter((row) => row.completed).length, className: "bg-utility-green-500" },
+    { id: "partial", label: "Một phần", value: fee.rows.filter((row) => !row.completed && row.paid > 0).length, className: "bg-utility-amber-400" },
+    { id: "unpaid", label: "Chưa nộp", value: fee.rows.filter((row) => !row.completed && row.paid === 0).length, className: "bg-utility-neutral-300" },
+];
+
+const FeeTotals = ({ fee, loading }: { fee?: Fee; loading: boolean }) => {
+    // Backend đã tính sẵn phải thu / đã thu / còn lại / số căn. Chưa có đợt (đang tải lần đầu) thì chỉ hiện skeleton.
+    const total = fee ?? { due: 0, paid: 0, remaining: 0, completed: 0, count: 0 };
     const metrics =
-        fee.type === "contribution"
+        fee?.type === "contribution"
             ? [
                   { label: "Đã đóng góp", value: formatMoney(total.paid), icon: CoinsHand },
                   { label: "Căn đã đóng góp", value: `${total.completed}/${total.count}`, icon: Users01 },
@@ -42,10 +52,13 @@ const FeeTotals = ({ fee }: { fee: Fee }) => {
                   { label: "Phải thu", value: formatMoney(total.due), icon: ReceiptCheck },
                   { label: "Đã thu", value: formatMoney(total.paid), icon: CoinsHand },
                   { label: "Còn phải thu", value: formatMoney(total.remaining), icon: Clock },
-                  { label: "Căn nộp đủ", value: `${total.completed}/${total.count}`, icon: Users01 },
-                  { label: "Căn quá hạn", value: total.overdue, icon: AlertCircle },
+                  {
+                      label: "Tình trạng nộp",
+                      icon: Users01,
+                      chart: <SegmentBar title="Tình trạng nộp" unit=" căn" segments={fee ? paymentSegments(fee) : []} />,
+                  },
               ];
-    return <MetricGrid metrics={metrics} />;
+    return <MetricGrid metrics={metrics} loading={loading || !fee} />;
 };
 
 export const CollectionsView = () => {
@@ -89,7 +102,7 @@ export const CollectionsView = () => {
                             <InlineMeta items={[`${isContribution ? "Kết thúc đợt" : "Hạn nộp"}: ${formatDate(fee.dueDate)}`, fee.description]} />
                         </p>
                     )}
-                    {fee && <FeeTotals fee={fee} />}
+                    {(fee || vm.loading) && <FeeTotals fee={fee} loading={vm.loading} />}
                     <PaginatedTableCardRoot aria-busy={vm.loading} pagination={vm.pagination}>
                         <TableCard.Header title="Danh sách căn hộ theo đợt thu" badge={vm.loading ? undefined : String(vm.rows.length)} />
                         <BillingTable
@@ -133,9 +146,7 @@ export const CollectionsView = () => {
                                         isContribution ? <EmptyValue /> : formatMoney(item.due),
                                         formatMoney(item.paid),
                                         isContribution ? <EmptyValue /> : formatMoney(item.remaining),
-                                        <BadgeWithDot type="modern" size="sm" color={status.color}>
-                                            {status.label}
-                                        </BadgeWithDot>,
+                                        <StatusBadge color={status.color} label={status.label} />,
                                         <Button size="sm" color="secondary" onPress={() => vm.openPayment(item)}>
                                             {isContribution || item.remaining > 0 ? "Ghi nhận" : "Lịch sử"}
                                         </Button>,
@@ -221,44 +232,16 @@ export const CollectionsView = () => {
                                     />
                                 </>
                             )}
-                            <section className="border-t border-secondary pt-4 text-sm">
-                                <h3 className="font-semibold text-primary">Các lần đã nộp</h3>
-                                {vm.entries.length ? (
-                                    <ul className="mt-2 space-y-3">
-                                        {vm.entries.map((entry) => (
-                                            <li key={entry.id} className="flex items-start justify-between gap-3">
-                                                <div className="flex min-w-0 flex-col">
-                                                    <InlineMeta
-                                                        className={entry.voided ? "text-tertiary line-through" : "font-medium text-primary"}
-                                                        items={[formatMoney(entry.amount), entry.payer]}
-                                                    />
-                                                    <InlineMeta
-                                                        className="text-tertiary"
-                                                        items={[
-                                                            formatReceiptNo(entry.receiptNo),
-                                                            <time dateTime={entry.at}>{paymentDate.format(new Date(entry.at))}</time>,
-                                                            entry.note,
-                                                        ]}
-                                                    />
-                                                    {entry.voided && <span className="text-error-primary">Đã huỷ: {entry.voided.reason}</span>}
-                                                </div>
-                                                <div className="flex shrink-0 gap-3">
-                                                    <Button size="sm" color="link-gray" isDisabled={vm.busy} onPress={() => vm.openReceipt(entry)}>
-                                                        Biên lai
-                                                    </Button>
-                                                    {!entry.voided && (
-                                                        <Button size="sm" color="link-destructive" isDisabled={vm.busy} onPress={() => vm.startVoid(entry)}>
-                                                            Huỷ
-                                                        </Button>
-                                                    )}
-                                                </div>
-                                            </li>
-                                        ))}
-                                    </ul>
-                                ) : (
-                                    <p className="mt-2 text-tertiary">Chưa có thanh toán.</p>
-                                )}
-                            </section>
+                            <div className={canCollect ? "border-t border-secondary pt-4" : undefined}>
+                                <PaymentList
+                                    title="Các lần đã nộp"
+                                    payments={vm.entries}
+                                    emptyText="Chưa có thanh toán."
+                                    busy={vm.busy}
+                                    onReceipt={vm.openReceipt}
+                                    onVoid={vm.startVoid}
+                                />
+                            </div>
                         </>
                     )}
                 </AppModal>

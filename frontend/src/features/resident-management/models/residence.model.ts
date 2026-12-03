@@ -124,5 +124,7 @@ export type ResidenceChange = {
 export interface ResidenceHistoryEntry {
     id: string;
     at: string;
+    /** Người thực hiện; rỗng khi tài khoản đã bị xoá. */
+    actorName: string;
     change: ResidenceChange;
 }

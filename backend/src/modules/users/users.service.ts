@@ -17,7 +17,11 @@ import {
 } from '../../common/pagination/pagination.js';
 import { toUserResponse, type UserResponse } from './users.mapper.js';
 import { UsersRepository } from './users.repository.js';
-import type { CreateUser, ListUsersQuery } from './users.schemas.js';
+import type {
+  CreateUser,
+  ListUsersQuery,
+  UpdateUser,
+} from './users.schemas.js';
 import type { AuthUser } from './users.types.js';
 
 const userNotFound = () =>
@@ -37,6 +41,14 @@ const cannotModifySelf = (action: string) =>
     ErrorCode.CANNOT_MODIFY_SELF,
     `Bạn không thể ${action} chính tài khoản của mình.`,
     HttpStatus.CONFLICT,
+  );
+
+const emailTaken = () =>
+  new AppException(
+    ErrorCode.EMAIL_ALREADY_EXISTS,
+    'Email này đã được dùng cho một tài khoản khác.',
+    HttpStatus.CONFLICT,
+    { email: 'Email này đã được dùng cho một tài khoản khác.' },
   );
 
 /** Admin quản trị tài khoản thành viên BQT. */
@@ -76,18 +88,59 @@ export class UsersService {
       });
       return toUserResponse(user);
     } catch (error) {
-      if (isUniqueViolation(error)) {
-        throw new AppException(
-          ErrorCode.EMAIL_ALREADY_EXISTS,
-          'Email này đã được dùng cho một tài khoản khác.',
-          HttpStatus.CONFLICT,
-          {
-            email: 'Email này đã được dùng cho một tài khoản khác.',
-          },
-        );
-      }
+      if (isUniqueViolation(error)) throw emailTaken();
       throw error;
     }
+  }
+
+  /** Admin sửa họ tên, email, SĐT và vai trò của một tài khoản. */
+  async update(
+    actor: AuthUser,
+    id: string,
+    input: UpdateUser,
+  ): Promise<UserResponse> {
+    try {
+      return await this.users.withActiveAdminsLocked(
+        async (tx, activeAdminIds) => {
+          const target = await this.requireUser(tx, id);
+          if (target.role !== input.role) {
+            if (actor.id === id) throw cannotModifySelf('đổi vai trò cho');
+            this.assertKeepsAnAdmin(target, activeAdminIds);
+          }
+          return toUserResponse(
+            await this.users.update(
+              id,
+              {
+                name: input.name,
+                email: input.email,
+                phone: input.phone ?? null,
+                role: input.role,
+              },
+              tx,
+            ),
+          );
+        },
+      );
+    } catch (error) {
+      if (isUniqueViolation(error)) throw emailTaken();
+      throw error;
+    }
+  }
+
+  /** Đặt mật khẩu tạm mới cho thành viên quên mật khẩu; mọi phiên cũ của họ bị đăng xuất. */
+  async resetPassword(
+    actor: AuthUser,
+    id: string,
+    password: string,
+  ): Promise<void> {
+    if (actor.id === id) throw cannotModifySelf('đặt lại mật khẩu cho');
+    const target = await this.users.findById(id);
+    if (!target) throw userNotFound();
+    await this.users.updatePasswordHash(
+      id,
+      await this.passwordHasher.hash(password),
+    );
+    await this.tokens.revokeAll(id);
   }
 
   /** Vai trò được đọc lại từ DB ở mỗi request nên quyền mới có hiệu lực ngay, không cần thu hồi token. */

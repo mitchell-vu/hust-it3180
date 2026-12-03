@@ -1,11 +1,12 @@
 import { AlertCircle } from "@untitledui/icons";
 import { FormSection } from "@/components/ui/form/form-section";
+import { InlineMeta } from "@/components/ui/inline-meta";
 import { Skeleton } from "@/components/ui/skeleton/skeleton";
 import { StatusView } from "@/components/ui/status-view";
 import { Avatar } from "@/components/untitledui/base/avatar/avatar";
 import { Button } from "@/components/untitledui/base/buttons/button";
 import { Input } from "@/components/untitledui/base/input/input";
-import { RoleBadge } from "@/features/auth";
+import { ROLE_LABELS } from "@/features/auth";
 import { formatDate, getInitials } from "@/utils/format";
 import { useProfileViewModel } from "../viewmodels/use-profile-view-model";
 
@@ -41,10 +42,13 @@ export const ProfileForm = () => {
                 <Avatar size="2xl" initials={getInitials(vm.profile.name)} />
                 <div className="flex min-w-0 flex-col gap-1">
                     <p className="truncate text-lg font-semibold text-primary">{vm.profile.name}</p>
-                    <div className="flex flex-wrap items-center gap-2 text-sm text-tertiary">
-                        <RoleBadge role={vm.profile.role} />
-                        <span>Tham gia từ {formatDate(vm.profile.createdAt)}</span>
-                    </div>
+                    <InlineMeta
+                        className="text-sm text-tertiary"
+                        items={[
+                            <span className="font-medium text-secondary">{ROLE_LABELS[vm.profile.role]}</span>,
+                            `Tham gia từ ${formatDate(vm.profile.createdAt)}`,
+                        ]}
+                    />
                 </div>
             </div>
 

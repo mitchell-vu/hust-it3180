@@ -1,30 +1,30 @@
-import { AlertCircle, DotsVertical, Lock01, LockUnlocked01, Plus, SearchLg, Trash01, Users01 } from "@untitledui/icons";
+import { AlertCircle, CheckCircle, DotsVertical, Edit05, Lock01, LockUnlocked01, Plus, SearchLg, Trash01, Users01 } from "@untitledui/icons";
 import { ConfirmDialog } from "@/components/ui/modals/confirm-dialog";
 import { orEmpty } from "@/components/ui/or-empty";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton/skeleton";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { PaginatedTableCardRoot } from "@/components/ui/table/paginated-table-card-root";
 import { EmptyState } from "@/components/untitledui/application/empty-state/empty-state";
 import { Table, TableCard } from "@/components/untitledui/application/table/table";
 import { Avatar } from "@/components/untitledui/base/avatar/avatar";
-import { BadgeWithDot } from "@/components/untitledui/base/badges/badges";
 import { Button } from "@/components/untitledui/base/buttons/button";
 import { ButtonUtility } from "@/components/untitledui/base/buttons/button-utility";
 import { Dropdown } from "@/components/untitledui/base/dropdown/dropdown";
 import { Input } from "@/components/untitledui/base/input/input";
 import { Select } from "@/components/untitledui/base/select/select";
-import { ROLE_LABELS, RoleBadge, USER_ROLES } from "@/features/auth";
+import { ROLE_LABELS, USER_ROLES } from "@/features/auth";
 import { formatPhone } from "@/utils/format";
 import { formatDate, getInitials } from "@/utils/format";
-import { ACCOUNT_STATUSES, STATUS_LABELS, type UserAccount } from "../models/user.model";
+import { ACCOUNT_STATUSES, type AccountStatus, STATUS_LABELS, type UserAccount } from "../models/user.model";
 import { type UserManagementViewModel, useUserManagementViewModel } from "../viewmodels/use-user-management-view-model";
-import { ChangeRoleModal } from "./components/change-role-modal";
 import { CreateUserModal } from "./components/create-user-modal";
+import { EditUserModal } from "./components/edit-user-modal";
 
 const ROLE_FILTER_ITEMS = [{ id: "all", label: "Tất cả vai trò" }, ...USER_ROLES.map((role) => ({ id: role, label: ROLE_LABELS[role] }))];
 const STATUS_FILTER_ITEMS = [{ id: "all", label: "Tất cả trạng thái" }, ...ACCOUNT_STATUSES.map((status) => ({ id: status, label: STATUS_LABELS[status] }))];
 
-/** Quản trị tài khoản (chỉ Admin): tạo, phân quyền, khoá / mở khoá, xoá tài khoản thành viên BQT. */
+/** Quản trị tài khoản (chỉ Admin): tạo, sửa, phân quyền, đặt lại mật khẩu, khoá / mở khoá, xoá tài khoản thành viên BQT. */
 export const UserManagementView = () => {
     const vm = useUserManagementViewModel();
 
@@ -32,7 +32,7 @@ export const UserManagementView = () => {
         <PageContainer>
             <PageHeader
                 title="Quản trị tài khoản"
-                description="Tạo tài khoản cho thành viên Ban quản trị, phân quyền và khoá / xoá tài khoản."
+                description="Tạo, sửa thông tin, phân quyền, đặt lại mật khẩu và khoá / xoá tài khoản thành viên Ban quản trị."
                 actions={
                     <Button size="md" iconLeading={Plus} onPress={vm.openCreate}>
                         Tạo tài khoản
@@ -123,13 +123,8 @@ const UsersTable = ({ vm }: { vm: UserManagementViewModel }) => {
 
             <Table.Body items={vm.users} renderEmptyState={() => <EmptyUsers vm={vm} />}>
                 {(user) => {
-                    const canChangeRole = user.id !== vm.currentUserId;
                     return (
-                        <Table.Row
-                            id={user.id}
-                            onAction={canChangeRole ? () => vm.openRole(user) : undefined}
-                            className={canChangeRole ? "cursor-pointer" : undefined}
-                        >
+                        <Table.Row id={user.id} onAction={() => vm.openEdit(user)} className="cursor-pointer">
                             <Table.Cell>
                                 <div className="flex items-center gap-3">
                                     <Avatar size="md" initials={getInitials(user.name)} />
@@ -143,12 +138,10 @@ const UsersTable = ({ vm }: { vm: UserManagementViewModel }) => {
                                 </div>
                             </Table.Cell>
                             <Table.Cell>
-                                <RoleBadge role={user.role} />
+                                <span className="whitespace-nowrap">{ROLE_LABELS[user.role]}</span>
                             </Table.Cell>
                             <Table.Cell>
-                                <BadgeWithDot type="modern" size="sm" color={user.status === "active" ? "success" : "gray"}>
-                                    {STATUS_LABELS[user.status]}
-                                </BadgeWithDot>
+                                <AccountStatusBadge status={user.status} />
                             </Table.Cell>
                             <Table.Cell className="whitespace-nowrap max-xl:hidden">{orEmpty(formatPhone(user.phone))}</Table.Cell>
                             <Table.Cell className="whitespace-nowrap max-xl:hidden">{formatDate(user.createdAt)}</Table.Cell>
@@ -193,7 +186,7 @@ const UsersTableSkeleton = () => (
                         </div>
                     </Table.Cell>
                     <Table.Cell>
-                        <Skeleton className="h-5.5 w-20 rounded-full" />
+                        <Skeleton className="h-3.5 w-20" />
                     </Table.Cell>
                     <Table.Cell>
                         <Skeleton className="h-5.5 w-28 rounded-md" />
@@ -213,10 +206,16 @@ const UsersTableSkeleton = () => (
     </Table>
 );
 
-const RowActions = ({ vm, user }: { vm: UserManagementViewModel; user: UserAccount }) => {
-    // Không cho tự đổi vai trò / khoá / xoá chính mình, tránh tự khoá mình khỏi hệ thống.
-    if (user.id === vm.currentUserId) return null;
+const AccountStatusBadge = ({ status }: { status: AccountStatus }) =>
+    status === "active" ? (
+        <StatusBadge label={STATUS_LABELS[status]} color="success" icon={CheckCircle} />
+    ) : (
+        <StatusBadge label={STATUS_LABELS[status]} color="error" icon={Lock01} />
+    );
 
+const RowActions = ({ vm, user }: { vm: UserManagementViewModel; user: UserAccount }) => {
+    // Chính mình chỉ sửa được thông tin; không tự khoá / xoá, tránh tự khoá mình khỏi hệ thống.
+    const isSelf = user.id === vm.currentUserId;
     const isActive = user.status === "active";
 
     return (
@@ -225,17 +224,25 @@ const RowActions = ({ vm, user }: { vm: UserManagementViewModel; user: UserAccou
             <Dropdown.Popover className="w-min">
                 <Dropdown.Menu
                     onAction={(key) => {
+                        if (key === "edit") vm.openEdit(user);
                         if (key === "lock") vm.openToggleLock(user);
                         if (key === "delete") vm.openDelete(user);
                     }}
                 >
-                    <Dropdown.Item id="lock" icon={isActive ? Lock01 : LockUnlocked01}>
-                        <span className="pr-4 whitespace-nowrap">{isActive ? "Khoá tài khoản" : "Mở khoá tài khoản"}</span>
+                    <Dropdown.Item id="edit" icon={Edit05}>
+                        <span className="pr-4 whitespace-nowrap">Sửa tài khoản</span>
                     </Dropdown.Item>
-                    <Dropdown.Separator />
-                    <Dropdown.Item id="delete" icon={Trash01}>
-                        <span className="pr-4 whitespace-nowrap">Xoá tài khoản</span>
-                    </Dropdown.Item>
+                    {!isSelf && (
+                        <Dropdown.Item id="lock" icon={isActive ? Lock01 : LockUnlocked01}>
+                            <span className="pr-4 whitespace-nowrap">{isActive ? "Khoá tài khoản" : "Mở khoá tài khoản"}</span>
+                        </Dropdown.Item>
+                    )}
+                    {!isSelf && <Dropdown.Separator />}
+                    {!isSelf && (
+                        <Dropdown.Item id="delete" icon={Trash01}>
+                            <span className="pr-4 whitespace-nowrap">Xoá tài khoản</span>
+                        </Dropdown.Item>
+                    )}
                 </Dropdown.Menu>
             </Dropdown.Popover>
         </Dropdown.Root>
@@ -276,7 +283,17 @@ const Dialogs = ({ vm }: { vm: UserManagementViewModel }) => {
     if (!dialog) return null;
 
     if (dialog.type === "create") return <CreateUserModal key={key} isOpen={isOpen} onClose={vm.closeDialog} onCreated={vm.onCreated} />;
-    if (dialog.type === "role") return <ChangeRoleModal key={key} isOpen={isOpen} user={dialog.user} onClose={vm.closeDialog} onChanged={vm.onRoleChanged} />;
+    if (dialog.type === "edit")
+        return (
+            <EditUserModal
+                key={key}
+                isOpen={isOpen}
+                user={dialog.user}
+                isSelf={dialog.user.id === vm.currentUserId}
+                onClose={vm.closeDialog}
+                onSaved={vm.onSaved}
+            />
+        );
 
     const { user } = dialog;
     const name = <span className="font-medium text-secondary">{user.name}</span>;

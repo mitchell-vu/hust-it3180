@@ -17,6 +17,8 @@ export const residenceChangeListSchema = paginatedSchema(
     kind: z.enum(ResidenceKind),
     recordId: z.uuid(),
     actorId: z.uuid(),
+    /** Tên người thực hiện; `null` khi tài khoản đã bị xoá. */
+    actorName: z.string().nullable(),
     at: z.iso.datetime(),
     before: z.json().nullable(),
     after: z.json().nullable(),

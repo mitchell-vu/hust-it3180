@@ -51,6 +51,18 @@ export class ResidenceChangesRepository {
       }),
       this.prisma.residenceChange.count({ where }),
     ]);
-    return { items, total };
+    // Không có quan hệ tới users (tài khoản có thể bị xoá sau đó): tra tên người thực hiện theo lô.
+    const actors = await this.prisma.user.findMany({
+      where: { id: { in: [...new Set(items.map((item) => item.actorId))] } },
+      select: { id: true, name: true },
+    });
+    const names = new Map(actors.map((actor) => [actor.id, actor.name]));
+    return {
+      items: items.map((item) => ({
+        ...item,
+        actorName: names.get(item.actorId) ?? null,
+      })),
+      total,
+    };
   }
 }

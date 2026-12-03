@@ -1,6 +1,6 @@
 import { assertNoErrors, emailError, maxLengthError, optionalPhoneError, requiredError } from "@/core/validation";
 import { newPasswordError } from "@/features/auth";
-import type { CreateUserField, CreateUserInput } from "./user.model";
+import type { CreateUserField, CreateUserInput, UpdateUserField, UpdateUserInput } from "./user.model";
 
 export const assertValidNewUser = ({ name, email, phone, password }: CreateUserInput) =>
     assertNoErrors<CreateUserField>({
@@ -9,6 +9,15 @@ export const assertValidNewUser = ({ name, email, phone, password }: CreateUserI
         phone: optionalPhoneError(phone),
         password: newPasswordError(password),
     });
+
+export const assertValidUserUpdate = ({ name, email, phone }: UpdateUserInput) =>
+    assertNoErrors<UpdateUserField>({
+        name: requiredError(name, "họ tên") ?? maxLengthError(name, 100, "Họ tên"),
+        email: emailError(email),
+        phone: optionalPhoneError(phone),
+    });
+
+export const assertValidTemporaryPassword = (password: string) => assertNoErrors<"password">({ password: newPasswordError(password) });
 
 /** Mật khẩu tạm ngẫu nhiên 10 ký tự, luôn có chữ hoa, chữ thường, số và ký tự đặc biệt. */
 export const generateTemporaryPassword = () => {

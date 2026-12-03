@@ -86,6 +86,7 @@ interface ResidenceChangeDto {
     before: Record<string, unknown> | null;
     after: Record<string, unknown> | null;
     at: string;
+    actorName: string | null;
 }
 
 /* ---------- API ↔ model của màn hình ---------- */
@@ -255,7 +256,7 @@ export class ApiResidenceRepository implements ResidenceRepository {
 
     async history(kind: ResidenceKind, id: string): Promise<ResidenceHistoryEntry[]> {
         const changes = await fetchAllPages<ResidenceChangeDto>("/residence-changes", { kind, recordId: id });
-        return changes.map((change) => ({ id: change.id, at: change.at, change: toChange(change) }));
+        return changes.map((change) => ({ id: change.id, at: change.at, actorName: change.actorName ?? "", change: toChange(change) }));
     }
 
     async importCsv(kind: ImportKind, csv: string, dryRun: boolean): Promise<ImportResult> {

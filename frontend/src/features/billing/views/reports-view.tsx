@@ -6,20 +6,22 @@ import { MetricGrid } from "@/components/ui/metric-grid";
 import { AppModal } from "@/components/ui/modals/app-modal";
 import { orEmpty } from "@/components/ui/or-empty";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { StatusView } from "@/components/ui/status-view";
 import { PaginatedTableCardRoot } from "@/components/ui/table/paginated-table-card-root";
 import { TableEmptyState } from "@/components/ui/table/table-empty-state";
 import { TableCard } from "@/components/untitledui/application/table/table";
 import { TabList, Tabs } from "@/components/untitledui/application/tabs/tabs";
-import { BadgeWithDot } from "@/components/untitledui/base/badges/badges";
 import { Button } from "@/components/untitledui/base/buttons/button";
 import { ProgressBarBase } from "@/components/untitledui/base/progress-indicators/progress-indicators";
 import { Tooltip, TooltipTrigger } from "@/components/untitledui/base/tooltip/tooltip";
 import { formatPaidAt, formatPercent } from "../models/billing-report.model";
 import { FEE_TYPES, PAYMENT_SOURCES, formatDate, formatMoney, formatPeriod, formatReceiptNo, getRowStatus } from "../models/billing.model";
 import { REPORT_TABS, type ReportTab, useReportsViewModel } from "../viewmodels/use-reports-view-model";
+import { PaymentValidityBadge } from "./billing-badges";
 import { BillingSelect } from "./billing-select";
 import { BillingTable } from "./billing-table";
+import { PaymentList } from "./payment-list";
 import { ReceiptModal } from "./receipt-modal";
 
 const feeColumns = ["Khoản thu", "Loại", "Kỳ thu", "Hạn nộp", "Phải thu", "Đã thu", "Còn lại", "Tỉ lệ căn hoàn thành", "Quá hạn"];
@@ -27,7 +29,6 @@ const debtColumns = ["Căn hộ", "Hộ khẩu", "Khoản thu", "Kỳ thu", "H�
 const statementColumns = ["Kỳ thu", "Khoản thu", "Loại", "Hạn nộp", "Phải thu", "Đã thu", "Còn lại", "Trạng thái", "Lần nộp", ""];
 const dayColumns = ["Ngày thu", "Số giao dịch", "Số tiền"];
 const reconciliationColumns = ["Số biên lai", "Thời điểm thu", "Căn hộ", "Khoản thu", "Kỳ thu", "Người nộp", "Số tiền", "Hình thức", "Người thu", "Trạng thái"];
-const paymentDate = new Intl.DateTimeFormat("vi-VN", { dateStyle: "short", timeStyle: "short", timeZone: "Asia/Ho_Chi_Minh" });
 
 /** Thanh tỉ lệ chỉ hiện phần trăm; số căn cụ thể nằm trong tooltip. */
 const CompletionRate = ({ completed, count, contribution }: { completed: number; count: number; contribution: boolean }) => (
@@ -91,6 +92,7 @@ export const ReportsView = () => {
                         </div>
                     )}
                     <MetricGrid
+                        loading={vm.loading}
                         metrics={
                             vm.tab === "apartment"
                                 ? [
@@ -141,13 +143,7 @@ export const ReportsView = () => {
                                         formatMoney(paid),
                                         fee.type === "contribution" ? <EmptyValue /> : formatMoney(remaining),
                                         <CompletionRate completed={completed} count={count} contribution={fee.type === "contribution"} />,
-                                        overdue ? (
-                                            <BadgeWithDot type="modern" size="sm" color="error">
-                                                {overdue} căn
-                                            </BadgeWithDot>
-                                        ) : (
-                                            <EmptyValue />
-                                        ),
+                                        overdue ? <StatusBadge color="error" label={`${overdue} căn`} /> : <EmptyValue />,
                                     ],
                                 }))}
                             />
@@ -181,9 +177,7 @@ export const ReportsView = () => {
                                             formatPeriod(row.fee.period),
                                             formatDate(row.fee.dueDate),
                                             formatMoney(row.remaining),
-                                            <BadgeWithDot type="modern" size="sm" color={status.color}>
-                                                {status.label}
-                                            </BadgeWithDot>,
+                                            <StatusBadge color={status.color} label={status.label} />,
                                         ],
                                     };
                                 })}
@@ -247,15 +241,7 @@ export const ReportsView = () => {
                                             <span className={row.voided ? "text-tertiary line-through" : undefined}>{formatMoney(row.amount)}</span>,
                                             PAYMENT_SOURCES[row.source],
                                             row.collectedBy || "Hệ thống",
-                                            row.voided ? (
-                                                <BadgeWithDot type="modern" size="sm" color="error">
-                                                    Đã huỷ
-                                                </BadgeWithDot>
-                                            ) : (
-                                                <BadgeWithDot type="modern" size="sm" color="success">
-                                                    Hợp lệ
-                                                </BadgeWithDot>
-                                            ),
+                                            <PaymentValidityBadge voided={!!row.voided} />,
                                         ],
                                     }))}
                                 />
@@ -291,9 +277,7 @@ export const ReportsView = () => {
                                                 isContribution ? <EmptyValue /> : formatMoney(row.due),
                                                 formatMoney(row.paid),
                                                 isContribution ? <EmptyValue /> : formatMoney(row.remaining),
-                                                <BadgeWithDot type="modern" size="sm" color={status.color}>
-                                                    {status.label}
-                                                </BadgeWithDot>,
+                                                <StatusBadge color={status.color} label={status.label} />,
                                                 orEmpty(paidCount, { zeroIsEmpty: true }),
                                                 <Button size="sm" color="secondary" onPress={() => vm.openPayments(row)}>
                                                     Chi tiết
@@ -324,36 +308,12 @@ export const ReportsView = () => {
                         </Button>
                     }
                 >
-                    {vm.paymentsOf.payments.length ? (
-                        <ul className="space-y-3 text-sm">
-                            {vm.paymentsOf.payments.map((payment) => (
-                                <li key={payment.id} className="flex items-start justify-between gap-3">
-                                    <div className="flex min-w-0 flex-col">
-                                        <InlineMeta
-                                            className={payment.voided ? "text-tertiary line-through" : "font-medium text-primary"}
-                                            items={[formatMoney(payment.amount), payment.payer]}
-                                        />
-                                        <InlineMeta
-                                            className="text-tertiary"
-                                            items={[
-                                                formatReceiptNo(payment.receiptNo),
-                                                <time dateTime={payment.at}>{paymentDate.format(new Date(payment.at))}</time>,
-                                                payment.note,
-                                            ]}
-                                        />
-                                        {payment.voided && <span className="text-error-primary">Đã huỷ: {payment.voided.reason}</span>}
-                                    </div>
-                                    {vm.canViewReceipt && (
-                                        <Button size="sm" color="link-gray" onPress={() => vm.openReceipt(vm.paymentsOf!.fee.id, payment)}>
-                                            Biên lai
-                                        </Button>
-                                    )}
-                                </li>
-                            ))}
-                        </ul>
-                    ) : (
-                        <p className="text-sm text-tertiary">Chưa có lần nộp nào.</p>
-                    )}
+                    <PaymentList
+                        title="Các lần đã nộp"
+                        payments={vm.paymentsOf.payments}
+                        emptyText="Chưa có lần nộp nào."
+                        onReceipt={vm.canViewReceipt ? (payment) => vm.openReceipt(vm.paymentsOf!.fee.id, payment) : undefined}
+                    />
                 </AppModal>
             )}
             <ReceiptModal target={vm.receipt} onClose={vm.closeReceipt} />

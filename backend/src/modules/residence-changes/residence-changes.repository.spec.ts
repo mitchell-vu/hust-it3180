@@ -5,6 +5,7 @@ describe('ResidenceChangesRepository.list', () => {
   const count = vi.fn();
   const prisma = {
     residenceChange: { findMany, count },
+    user: { findMany: vi.fn().mockResolvedValue([]) },
     $transaction: vi.fn(async (queries: Promise<unknown>[]) =>
       Promise.all(queries),
     ),

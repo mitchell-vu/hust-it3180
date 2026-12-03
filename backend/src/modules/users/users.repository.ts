@@ -53,7 +53,7 @@ export interface CreateUserData {
 }
 
 export type UpdateUserData = Partial<
-  Pick<AuthUser, 'name' | 'phone' | 'role' | 'status'>
+  Pick<AuthUser, 'name' | 'email' | 'phone' | 'role' | 'status'>
 >;
 
 type Tx = Prisma.TransactionClient;

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { InlineMeta } from "@/components/ui/inline-meta";
-import { BadgeWithDot } from "@/components/untitledui/base/badges/badges";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { cx } from "@/utils/cx";
 import { FEE_TYPES, formatDate, formatMoney, formatPeriod } from "../models/billing.model";
 import { type FeeNotices, type NoticeItem, qrImageSrc } from "../models/notice.model";
@@ -37,11 +37,7 @@ export const NoticeDocument = ({ notices, item }: { notices: FeeNotices; item: N
                             <Line label="Hạn nộp">
                                 <span className="inline-flex flex-wrap items-center gap-2">
                                     {formatDate(fee.dueDate)}
-                                    {item.overdue && (
-                                        <BadgeWithDot type="modern" size="sm" color="error">
-                                            Đã quá hạn
-                                        </BadgeWithDot>
-                                    )}
+                                    {item.overdue && <StatusBadge color="error" label="Đã quá hạn" />}
                                 </span>
                             </Line>
                         </dl>

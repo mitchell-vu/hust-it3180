@@ -43,5 +43,19 @@ export type CreateUser = z.infer<typeof createUserSchema>;
 export const updateUserRoleSchema = z.object({ role: roleSchema });
 export type UpdateUserRole = z.infer<typeof updateUserRoleSchema>;
 
+export const updateUserSchema = z.object({
+  name: nameSchema,
+  email: emailSchema,
+  phone: optionalText(phoneSchema),
+  role: roleSchema,
+});
+export type UpdateUser = z.infer<typeof updateUserSchema>;
+
+export const resetUserPasswordSchema = z.object({
+  /** Mật khẩu tạm mới, thành viên tự đổi sau khi đăng nhập lại. */
+  password: passwordSchema,
+});
+export type ResetUserPassword = z.infer<typeof resetUserPasswordSchema>;
+
 export const updateUserStatusSchema = z.object({ status: statusSchema });
 export type UpdateUserStatus = z.infer<typeof updateUserStatusSchema>;

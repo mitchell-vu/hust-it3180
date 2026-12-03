@@ -8,21 +8,21 @@ import { AppModal } from "@/components/ui/modals/app-modal";
 import { ConfirmDialog } from "@/components/ui/modals/confirm-dialog";
 import { orEmpty } from "@/components/ui/or-empty";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { StatusView } from "@/components/ui/status-view";
 import { PaginatedTableCardRoot } from "@/components/ui/table/paginated-table-card-root";
 import { TableEmptyState } from "@/components/ui/table/table-empty-state";
 import { TableCard } from "@/components/untitledui/application/table/table";
 import { TabList, Tabs } from "@/components/untitledui/application/tabs/tabs";
-import { BadgeWithDot } from "@/components/untitledui/base/badges/badges";
 import { Button } from "@/components/untitledui/base/buttons/button";
 import { Input } from "@/components/untitledui/base/input/input";
 import { ComboBox } from "@/components/untitledui/base/select/combobox";
 import { Select } from "@/components/untitledui/base/select/select";
 import { formatMoney, formatPeriod, formatReceiptNo } from "../models/billing.model";
-import { NOTICE_STATUSES, type NoticeStatus, ONLINE_PAYMENT_STATUSES, type OnlinePaymentStatus } from "../models/notice.model";
 import { NOTICE_FILTERS, useNoticesViewModel } from "../viewmodels/use-notices-view-model";
 import { useOnlinePaymentsViewModel } from "../viewmodels/use-online-payments-view-model";
 import { usePaymentSettingsViewModel } from "../viewmodels/use-payment-settings-view-model";
+import { NoticeStatusBadge, OnlinePaymentStatusBadge } from "./billing-badges";
 import { BillingSelect } from "./billing-select";
 import { BillingTable } from "./billing-table";
 import { NoticeDocument } from "./notice-document";
@@ -33,8 +33,6 @@ type Tab = "notices" | "online";
 const dateTime = new Intl.DateTimeFormat("vi-VN", { dateStyle: "short", timeStyle: "short", timeZone: "Asia/Ho_Chi_Minh" });
 const noticeColumns = ["Căn hộ", "Chủ hộ", "Email", "Còn phải nộp", "Trạng thái", "Đã báo", "Đã nhắc", "Lần gửi gần nhất", "Kết quả gửi", ""];
 const onlineColumns = ["Thời điểm", "Mã giao dịch", "Số tiền", "Nội dung", "Trạng thái", "Biên lai", "Căn hộ", "Khoản thu", "Kỳ thu", "Ghi chú", ""];
-const SEND_COLORS: Record<NoticeStatus, "success" | "error" | "gray"> = { sent: "success", failed: "error", skipped: "gray" };
-const ONLINE_COLORS: Record<OnlinePaymentStatus, "success" | "warning" | "gray"> = { matched: "success", unmatched: "warning", ignored: "gray" };
 
 /** Ô chọn đợt thu dùng chung cho hai tab. */
 const FeePicker = ({ picker }: { picker: ReturnType<typeof useNoticesViewModel> | ReturnType<typeof useOnlinePaymentsViewModel>["picker"] }) => (
@@ -78,6 +76,7 @@ const NoticesTab = ({ onOpenSettings }: { onOpenSettings: () => void }) => {
                 </div>
             )}
             <MetricGrid
+                loading={vm.loading}
                 metrics={[
                     { label: "Căn còn phải nộp", value: vm.unpaidCount, icon: Mail01 },
                     { label: "Căn đã quá hạn", value: vm.overdueCount, icon: BellRinging01 },
@@ -133,28 +132,16 @@ const NoticesTab = ({ onOpenSettings }: { onOpenSettings: () => void }) => {
                             item.email || <EmptyValue label="Chưa có email" />,
                             formatMoney(item.remaining),
                             item.remaining === 0 ? (
-                                <BadgeWithDot type="modern" size="sm" color="success">
-                                    Đã nộp đủ
-                                </BadgeWithDot>
+                                <StatusBadge color="success" label="Đã nộp đủ" />
                             ) : item.overdue ? (
-                                <BadgeWithDot type="modern" size="sm" color="error">
-                                    Quá hạn
-                                </BadgeWithDot>
+                                <StatusBadge color="error" label="Quá hạn" />
                             ) : (
-                                <BadgeWithDot type="modern" size="sm" color="warning">
-                                    Chưa nộp đủ
-                                </BadgeWithDot>
+                                <StatusBadge color="warning" label="Chưa nộp đủ" />
                             ),
                             orEmpty(item.history.notices, { zeroIsEmpty: true }),
                             orEmpty(item.history.reminders, { zeroIsEmpty: true }),
                             item.history.lastSentAt ? dateTime.format(new Date(item.history.lastSentAt)) : <EmptyValue />,
-                            item.history.lastStatus ? (
-                                <BadgeWithDot type="modern" size="sm" color={SEND_COLORS[item.history.lastStatus]}>
-                                    {NOTICE_STATUSES[item.history.lastStatus]}
-                                </BadgeWithDot>
-                            ) : (
-                                <EmptyValue />
-                            ),
+                            item.history.lastStatus ? <NoticeStatusBadge status={item.history.lastStatus} /> : <EmptyValue />,
                             <Button size="sm" color="secondary" onPress={() => vm.openPreview(item)}>
                                 Xem phiếu
                             </Button>,
@@ -262,9 +249,7 @@ const OnlinePaymentsTab = () => {
                             item.externalId,
                             formatMoney(item.amount),
                             <span className="font-mono text-xs">{item.content}</span>,
-                            <BadgeWithDot type="modern" size="sm" color={ONLINE_COLORS[item.status]}>
-                                {ONLINE_PAYMENT_STATUSES[item.status]}
-                            </BadgeWithDot>,
+                            <OnlinePaymentStatusBadge status={item.status} />,
                             item.payment ? formatReceiptNo(item.payment.receiptNo) : <EmptyValue />,
                             orEmpty(item.payment?.apartmentCode),
                             orEmpty(item.payment?.feeName),

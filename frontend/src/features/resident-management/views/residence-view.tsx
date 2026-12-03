@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Building07, Car01, DotsVertical, HomeLine, Passport, Pencil01, Plus, SearchLg, Trash01, Upload01, Users01 } from "@untitledui/icons";
 import { ConfirmDialog } from "@/components/ui/modals/confirm-dialog";
 import { orEmpty } from "@/components/ui/or-empty";
@@ -27,6 +28,7 @@ import { useImportViewModel } from "../viewmodels/use-import-view-model";
 import { useResidenceViewModel } from "../viewmodels/use-residence-view-model";
 import { HouseholdMembers } from "./household-members";
 import { ImportModal } from "./import-modal";
+import { ApartmentStatusBadge, ResidentStatusBadge, VehicleActiveBadge } from "./residence-badges";
 import { ResidenceContext } from "./residence-context";
 import { ResidenceEditorModal } from "./residence-editor-modal";
 import { VehicleTypeBadge } from "./vehicle-type-badge";
@@ -50,6 +52,15 @@ const NOWRAP_KEYS = new Set([
     "start",
     "end",
 ]);
+
+/** Ô bảng hiển thị dạng badge (trạng thái, loại…). `undefined` = hiển thị chữ như bình thường. */
+const residenceCellBadge = <K extends ResidenceKind>(kind: K, key: string, record: ResidenceRecord<K>): ReactNode | undefined => {
+    if (kind === "apartments" && key === "status") return <ApartmentStatusBadge status={(record as ResidenceRecord<"apartments">).status} />;
+    if (kind === "residents" && key === "status") return <ResidentStatusBadge status={(record as ResidenceRecord<"residents">).status} />;
+    if (kind === "vehicles" && key === "type") return <VehicleTypeBadge type={(record as ResidenceRecord<"vehicles">).type} />;
+    if (kind === "vehicles" && key === "status") return <VehicleActiveBadge active={(record as ResidenceRecord<"vehicles">).active} />;
+    return undefined;
+};
 
 const icons = { apartments: Building07, households: HomeLine, residents: Users01, stays: Passport, vehicles: Car01 };
 
@@ -152,15 +163,13 @@ const ResidenceView = <K extends ResidenceKind>({ kind, definition }: { kind: K;
                                     <Table.Row id={record.id} onAction={() => vm.openEdit(record)} className="cursor-pointer">
                                         {columns.map((field) => (
                                             <Table.Cell key={field.key} className={NOWRAP_KEYS.has(field.key) ? "whitespace-nowrap" : undefined}>
-                                                {kind === "vehicles" && field.key === "type" ? (
-                                                    <VehicleTypeBadge type={(record as ResidenceRecord<"vehicles">).type} />
-                                                ) : (
-                                                    orEmpty(displayField(field, record))
-                                                )}
+                                                {residenceCellBadge(kind, field.key, record) ?? orEmpty(displayField(field, record))}
                                             </Table.Cell>
                                         ))}
                                         {definition.extraColumns?.map((column) => (
-                                            <Table.Cell key={column.id}>{orEmpty(column.display(record))}</Table.Cell>
+                                            <Table.Cell key={column.id} className="whitespace-nowrap">
+                                                {residenceCellBadge(kind, column.id, record) ?? orEmpty(column.display(record))}
+                                            </Table.Cell>
                                         ))}
                                         <Table.Cell className="px-4">
                                             <ResidenceRowActions

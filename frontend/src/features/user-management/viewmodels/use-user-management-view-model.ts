@@ -10,7 +10,7 @@ import { userRepository } from "../user-management.container";
 import { userKeys } from "../user-management.queries";
 
 /** Hộp thoại đang mở trên màn quản trị tài khoản. */
-export type UserDialog = { type: "create" } | { type: "role"; user: UserAccount } | { type: "lock" | "unlock" | "delete"; user: UserAccount } | null;
+export type UserDialog = { type: "create" } | { type: "edit"; user: UserAccount } | { type: "lock" | "unlock" | "delete"; user: UserAccount } | null;
 
 const SEARCH_DEBOUNCE_MS = 300;
 
@@ -127,14 +127,14 @@ export const useUserManagementViewModel = () => {
         retry: () => void usersQuery.refetch(),
 
         openCreate: () => openDialog({ type: "create" }),
-        openRole: (user: UserAccount) => openDialog({ type: "role", user }),
+        openEdit: (user: UserAccount) => openDialog({ type: "edit", user }),
         openToggleLock: (user: UserAccount) => openDialog({ type: user.status === "active" ? "lock" : "unlock", user }),
         openDelete: (user: UserAccount) => openDialog({ type: "delete", user }),
         closeDialog,
         confirmAction,
 
         onCreated: (user: UserAccount) => finish("Đã tạo tài khoản", `Hãy gửi email và mật khẩu tạm cho ${user.name}.`),
-        onRoleChanged: (user: UserAccount) => finish("Đã cập nhật vai trò", `${user.name} — ${ROLE_LABELS[user.role]}`),
+        onSaved: (user: UserAccount) => finish("Đã cập nhật tài khoản", `${user.name} — ${ROLE_LABELS[user.role]}`),
     };
 };
 
